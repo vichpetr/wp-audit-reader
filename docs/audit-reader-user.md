@@ -6,6 +6,14 @@ The account cannot sign in to the administration or through the login form or XM
 
 Administrators do not see audit data. Grant `audit_reader_read` to a user explicitly if needed. On multisite, super administrators pass every capability check by WordPress design.
 
+## Access rules
+
+Every request passes one guard, in this order: kill switch (off by default until an administrator enables access), HTTPS (plain HTTP only when `WP_ENVIRONMENT_TYPE` is `local`), optional IP allowlist, rate limit per address, authentication (401), Application Password only (cookie sessions are refused), the `audit_reader_read` capability (403) and a rate limit per user (429, default 60 requests per minute).
+
+The client address is `REMOTE_ADDR`; proxy headers such as `X-Forwarded-For` are ignored because they can be forged. Behind a reverse proxy, configure the web server to pass the real address as `REMOTE_ADDR`.
+
+The rate limiter keeps short-lived counters in transients owned by the plugin; this is the only data besides the settings that the plugin writes.
+
 ## Create the user with WP-CLI
 
 ```bash
