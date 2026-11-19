@@ -150,7 +150,13 @@ final class Abilities {
 	 * @return bool
 	 */
 	public static function transport_permission(): bool {
-		return true === ( new AccessGuard() )->check( true );
+		$result = ( new AccessGuard() )->check( true );
+
+		if ( true !== $result ) {
+			QueryLog::record( 'mcp', 'denied:' . $result->get_error_code(), 0 );
+		}
+
+		return true === $result;
 	}
 
 	/**
@@ -180,11 +186,17 @@ final class Abilities {
 	 * @return array<string,mixed>|\WP_Error
 	 */
 	public static function execute( Service $service, array $input ) {
-		try {
-			$result = $service->run( $input );
+		$started = microtime( true );
 
-			return Envelope::for_site()->build( $result['data'], $result['findings'], $result['warnings'], $result['next_cursor'] );
+		try {
+			$result   = $service->run( $input );
+			$response = Envelope::for_site()->build( $result['data'], $result['findings'], $result['warnings'], $result['next_cursor'] );
+			QueryLog::record( $service->name(), 'ok', (int) round( ( microtime( true ) - $started ) * 1000 ) );
+
+			return $response;
 		} catch ( \Throwable $e ) {
+			QueryLog::record( $service->name(), 'service_failed', (int) round( ( microtime( true ) - $started ) * 1000 ) );
+
 			return new \WP_Error( 'audit_reader_service_failed', __( 'The audit service failed.', 'wp-audit-reader' ), array( 'status' => 500 ) );
 		}
 	}
