@@ -16,6 +16,8 @@ final class Admin {
 	public const SLUG          = 'wp-audit-reader';
 	public const ACTION_SAVE   = 'wpar_save';
 	public const ACTION_TOGGLE = 'wpar_toggle';
+	public const ACTION_REVOKE = 'wpar_oauth_revoke';
+	public const ACTION_CHECK  = 'wpar_oauth_check';
 
 	/**
 	 * Registers the hooks.
@@ -24,6 +26,41 @@ final class Admin {
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
 		add_action( 'admin_post_' . self::ACTION_SAVE, array( self::class, 'handle_save' ) );
 		add_action( 'admin_post_' . self::ACTION_TOGGLE, array( self::class, 'handle_toggle' ) );
+		add_action( 'admin_post_' . self::ACTION_REVOKE, array( self::class, 'handle_revoke' ) );
+		add_action( 'admin_post_' . self::ACTION_CHECK, array( self::class, 'handle_check_discovery' ) );
+	}
+
+	/**
+	 * Revokes one OAuth authorization, or all of them.
+	 */
+	public static function handle_revoke(): void {
+		self::authorize( self::ACTION_REVOKE );
+
+		$grant = isset( $_POST['grant_id'] ) ? sanitize_text_field( wp_unslash( $_POST['grant_id'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in authorize().
+		$store = new OAuth\TokenStore();
+
+		if ( '' === $grant ) {
+			$store->revoke_all();
+			self::back( 'revoked_all' );
+
+			return;
+		}
+
+		$store->revoke_grant( $grant );
+		self::back( 'revoked' );
+	}
+
+	/**
+	 * Checks that the OAuth discovery document is reachable from outside, as an AI service will fetch it.
+	 */
+	public static function handle_check_discovery(): void {
+		self::authorize( self::ACTION_CHECK );
+
+		$response = wp_remote_get( OAuth\Metadata::issuer() . '/.well-known/' . OAuth\Metadata::AUTHORIZATION_SERVER, array( 'timeout' => 8 ) );
+		$body     = is_wp_error( $response ) ? null : json_decode( wp_remote_retrieve_body( $response ), true );
+		$ok       = is_array( $body ) && ( $body['issuer'] ?? null ) === OAuth\Metadata::issuer();
+
+		self::back( $ok ? 'discovery_ok' : 'discovery_failed' );
 	}
 
 	/**
@@ -74,6 +111,7 @@ final class Admin {
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Audit Reader', 'wp-audit-reader' ); ?></h1>
+				<?php self::notice(); ?>
 
 			<h2><?php esc_html_e( 'Status', 'wp-audit-reader' ); ?></h2>
 			<p>
@@ -107,7 +145,8 @@ final class Admin {
 				<?php wp_nonce_field( self::ACTION_SAVE ); ?>
 				<table class="form-table" role="presentation">
 					<?php self::field_checkbox( 'enabled', __( 'Allow access', 'wp-audit-reader' ), (bool) $settings['enabled'] ); ?>
-					<?php self::field_checkbox( 'show_user_emails', __( 'Show user e-mail addresses in the users audit', 'wp-audit-reader' ), (bool) $settings['show_user_emails'] ); ?>
+					<?php self::field_checkbox( 'oauth_enabled', __( 'Allow AI connectors to sign in with OAuth (for example ChatGPT)', 'wp-audit-reader' ), (bool) $settings['oauth_enabled'] ); ?>
+						<?php self::field_checkbox( 'show_user_emails', __( 'Show user e-mail addresses in the users audit', 'wp-audit-reader' ), (bool) $settings['show_user_emails'] ); ?>
 					<tr>
 						<th scope="row"><label for="wpar-rate"><?php esc_html_e( 'Requests per minute', 'wp-audit-reader' ); ?></label></th>
 						<td><input id="wpar-rate" type="number" min="<?php echo (int) Settings::MIN_RATE_LIMIT; ?>" max="<?php echo (int) Settings::MAX_RATE_LIMIT; ?>" name="wpar[rate_limit]" value="<?php echo (int) $settings['rate_limit']; ?>"></td>
@@ -120,7 +159,11 @@ final class Admin {
 				<?php submit_button(); ?>
 			</form>
 
-			<h2><?php esc_html_e( 'Recent requests', 'wp-audit-reader' ); ?></h2>
+			<?php if ( $settings['oauth_enabled'] ) : ?>
+					<?php self::render_oauth( $post_url ); ?>
+				<?php endif; ?>
+
+				<h2><?php esc_html_e( 'Recent requests', 'wp-audit-reader' ); ?></h2>
 			<p><?php esc_html_e( 'The last 200 requests of the past 30 days: time, ability, result and duration. No data and no addresses are logged.', 'wp-audit-reader' ); ?></p>
 			<table class="widefat striped">
 				<thead><tr><th><?php esc_html_e( 'Time (UTC)', 'wp-audit-reader' ); ?></th><th><?php esc_html_e( 'Ability', 'wp-audit-reader' ); ?></th><th><?php esc_html_e( 'Result', 'wp-audit-reader' ); ?></th><th><?php esc_html_e( 'ms', 'wp-audit-reader' ); ?></th></tr></thead>
@@ -136,6 +179,83 @@ final class Admin {
 				</tbody>
 			</table>
 		</div>
+		<?php
+	}
+
+	/**
+	 * Prints the outcome of the last action.
+	 */
+	private static function notice(): void {
+		$messages = array(
+			'saved'            => array( 'success', __( 'Settings saved.', 'wp-audit-reader' ) ),
+			'enabled'          => array( 'success', __( 'Access is on.', 'wp-audit-reader' ) ),
+			'disabled'         => array( 'success', __( 'Access is off.', 'wp-audit-reader' ) ),
+			'revoked'          => array( 'success', __( 'The authorization was revoked.', 'wp-audit-reader' ) ),
+			'revoked_all'      => array( 'success', __( 'All authorizations were revoked.', 'wp-audit-reader' ) ),
+			'discovery_ok'     => array( 'success', __( 'The discovery document is reachable.', 'wp-audit-reader' ) ),
+			'discovery_failed' => array( 'error', __( 'The discovery document is not reachable. AI services fetch it from the root of the site (/.well-known/); check the web server rules and redirects for that path.', 'wp-audit-reader' ) ),
+		);
+
+		$code = isset( $_GET['wpar_notice'] ) ? sanitize_key( wp_unslash( $_GET['wpar_notice'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only selects a fixed message.
+
+		if ( isset( $messages[ $code ] ) ) {
+			printf( '<div class="notice notice-%s"><p>%s</p></div>', esc_attr( $messages[ $code ][0] ), esc_html( $messages[ $code ][1] ) );
+		}
+	}
+
+	/**
+	 * Prints the OAuth section: addresses to give to an AI service, and the live authorizations.
+	 *
+	 * @param string $post_url Address of admin-post.php.
+	 */
+	private static function render_oauth( string $post_url ): void {
+		$grants  = ( new OAuth\TokenStore() )->grants();
+		$clients = new OAuth\ClientStore();
+		?>
+		<h2><?php esc_html_e( 'AI connectors (OAuth)', 'wp-audit-reader' ); ?></h2>
+		<p><?php esc_html_e( 'Give this address to the AI service as the server URL. The service registers itself and sends you here to approve it; no password is copied.', 'wp-audit-reader' ); ?></p>
+		<p><code><?php echo esc_html( OAuth\Metadata::resource() ); ?></code></p>
+		<form method="post" action="<?php echo esc_url( $post_url ); ?>">
+			<input type="hidden" name="action" value="<?php echo esc_attr( self::ACTION_CHECK ); ?>">
+			<?php wp_nonce_field( self::ACTION_CHECK ); ?>
+			<?php submit_button( __( 'Check that the discovery document is reachable', 'wp-audit-reader' ), 'secondary', 'submit', false ); ?>
+		</form>
+
+		<h3><?php esc_html_e( 'Active authorizations', 'wp-audit-reader' ); ?></h3>
+		<table class="widefat striped">
+			<thead><tr><th><?php esc_html_e( 'Application', 'wp-audit-reader' ); ?></th><th><?php esc_html_e( 'Acts as', 'wp-audit-reader' ); ?></th><th><?php esc_html_e( 'Approved (UTC)', 'wp-audit-reader' ); ?></th><th></th></tr></thead>
+			<tbody>
+			<?php if ( array() === $grants ) : ?>
+				<tr><td colspan="4"><?php esc_html_e( 'None.', 'wp-audit-reader' ); ?></td></tr>
+			<?php endif; ?>
+			<?php foreach ( $grants as $grant ) : ?>
+				<?php
+				$client = $clients->get( $grant['client_id'] );
+				$user   = get_userdata( $grant['user_id'] );
+				?>
+				<tr>
+					<td><?php echo esc_html( null !== $client && '' !== $client['client_name'] ? $client['client_name'] : __( 'Unknown application', 'wp-audit-reader' ) ); ?></td>
+					<td><?php echo esc_html( $user ? $user->user_login : '-' ); ?></td>
+					<td><?php echo esc_html( gmdate( 'Y-m-d H:i', $grant['created'] ) ); ?></td>
+					<td>
+						<form method="post" action="<?php echo esc_url( $post_url ); ?>">
+							<input type="hidden" name="action" value="<?php echo esc_attr( self::ACTION_REVOKE ); ?>">
+							<input type="hidden" name="grant_id" value="<?php echo esc_attr( $grant['grant_id'] ); ?>">
+							<?php wp_nonce_field( self::ACTION_REVOKE ); ?>
+							<?php submit_button( __( 'Revoke', 'wp-audit-reader' ), 'delete small', 'submit', false ); ?>
+						</form>
+					</td>
+				</tr>
+			<?php endforeach; ?>
+			</tbody>
+		</table>
+		<?php if ( array() !== $grants ) : ?>
+			<form method="post" action="<?php echo esc_url( $post_url ); ?>">
+				<input type="hidden" name="action" value="<?php echo esc_attr( self::ACTION_REVOKE ); ?>">
+				<?php wp_nonce_field( self::ACTION_REVOKE ); ?>
+				<?php submit_button( __( 'Revoke all', 'wp-audit-reader' ), 'delete', 'submit', false ); ?>
+			</form>
+		<?php endif; ?>
 		<?php
 	}
 
