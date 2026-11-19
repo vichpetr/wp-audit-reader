@@ -31,6 +31,13 @@ final class AccessGuard {
 	private static $app_password_user = 0;
 
 	/**
+	 * Last denial of this request, kept so the REST layer can answer with its real status.
+	 *
+	 * @var \WP_Error|null
+	 */
+	private static $last_error = null;
+
+	/**
 	 * Rate limiter.
 	 *
 	 * @var RateLimiter
@@ -76,14 +83,23 @@ final class AccessGuard {
 	 */
 	public static function reset(): void {
 		self::$app_password_user = 0;
+		self::$last_error        = null;
+	}
+
+	/**
+	 * The most recent denial in this request.
+	 */
+	public static function last_error(): ?\WP_Error {
+		return self::$last_error;
 	}
 
 	/**
 	 * Checks the current request.
 	 *
+	 * @param bool $count_rate_limit Whether this check counts towards the rate limits; ability-level checks inside a request already admitted by the transport pass false.
 	 * @return true|\WP_Error True when access is allowed, otherwise an error carrying the HTTP status.
 	 */
-	public function check() {
+	public function check( bool $count_rate_limit = true ) {
 		$settings = Settings::all();
 
 		if ( ! $settings['enabled'] ) {
@@ -100,7 +116,7 @@ final class AccessGuard {
 			return $this->error( self::IP_FORBIDDEN, 403, __( 'This address is not allowed.', 'wp-audit-reader' ) );
 		}
 
-		if ( ! $this->limiter->allow( 'ip:' . $ip, $settings['rate_limit'] ) ) {
+		if ( $count_rate_limit && ! $this->limiter->allow( 'ip:' . $ip, $settings['rate_limit'] ) ) {
 			return $this->error( self::RATE_LIMITED, 429, __( 'Too many requests.', 'wp-audit-reader' ) );
 		}
 
@@ -118,7 +134,7 @@ final class AccessGuard {
 			return $this->error( self::FORBIDDEN, 403, __( 'This user may not read audit data.', 'wp-audit-reader' ) );
 		}
 
-		if ( ! $this->limiter->allow( 'user:' . $user_id, $settings['rate_limit'] ) ) {
+		if ( $count_rate_limit && ! $this->limiter->allow( 'user:' . $user_id, $settings['rate_limit'] ) ) {
 			return $this->error( self::RATE_LIMITED, 429, __( 'Too many requests.', 'wp-audit-reader' ) );
 		}
 
@@ -142,6 +158,8 @@ final class AccessGuard {
 	 * @param string $message Message.
 	 */
 	private function error( string $code, int $status, string $message ): \WP_Error {
-		return new \WP_Error( $code, $message, array( 'status' => $status ) );
+		self::$last_error = new \WP_Error( $code, $message, array( 'status' => $status ) );
+
+		return self::$last_error;
 	}
 }
