@@ -45,6 +45,10 @@ final class Plugin {
 			class_exists( 'WP\MCP\Core\McpAdapter' )
 		);
 
+		if ( array() === $missing ) {
+			Abilities::hooks();
+		}
+
 		if ( array() !== $missing ) {
 			add_action(
 				'admin_notices',
