@@ -6,6 +6,7 @@
  */
 
 use WpAuditReader\AccessGuard;
+use WpAuditReader\OAuth\TokenStore;
 use WpAuditReader\RateLimiter;
 use WpAuditReader\Role;
 use WpAuditReader\Settings;
@@ -260,5 +261,129 @@ final class AccessGuardTest extends WP_UnitTestCase {
 		$this->assertDenied( $guard->check(), AccessGuard::UNAUTHENTICATED, 401 );
 		$this->assertDenied( $guard->check(), AccessGuard::UNAUTHENTICATED, 401 );
 		$this->assertDenied( $guard->check(), AccessGuard::RATE_LIMITED, 429 );
+	}
+
+	/**
+	 * Presents a Bearer token on a request and returns the user the guard authenticates.
+	 *
+	 * @param string $token Token.
+	 * @param string $uri   Request URI.
+	 * @return int|false
+	 */
+	private function bearer( string $token, string $uri = '/wp-json/audit-reader/mcp' ) {
+		$_SERVER['REQUEST_URI']        = $uri;
+		$_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . $token;
+
+		return AccessGuard::authenticate_bearer( false );
+	}
+
+	/**
+	 * Enables OAuth next to the kill switch.
+	 */
+	private function enable_oauth(): void {
+		$this->configure(
+			array(
+				'enabled'       => true,
+				'oauth_enabled' => true,
+			)
+		);
+	}
+
+	/**
+	 * A valid access token authenticates the audit reader on the MCP endpoint.
+	 */
+	public function test_access_token_is_accepted(): void {
+		$this->enable_oauth();
+		$user_id = self::factory()->user->create( array( 'role' => Role::NAME ) );
+		$token   = ( new TokenStore() )->issue( TokenStore::ACCESS, $user_id, 'client', 'grant', 3600 );
+
+		$this->assertSame( $user_id, $this->bearer( $token ) );
+		wp_set_current_user( $user_id );
+		$this->assertTrue( ( new AccessGuard() )->check() );
+	}
+
+	/**
+	 * Tokens do nothing while OAuth is off.
+	 */
+	public function test_access_token_is_ignored_when_oauth_is_off(): void {
+		$this->configure( array( 'enabled' => true ) );
+		$user_id = self::factory()->user->create( array( 'role' => Role::NAME ) );
+		$token   = ( new TokenStore() )->issue( TokenStore::ACCESS, $user_id, 'client', 'grant', 3600 );
+
+		$this->assertFalse( $this->bearer( $token ) );
+	}
+
+	/**
+	 * A token works on the MCP endpoint only.
+	 */
+	public function test_access_token_is_ignored_on_other_routes(): void {
+		$this->enable_oauth();
+		$user_id = self::factory()->user->create( array( 'role' => Role::NAME ) );
+		$token   = ( new TokenStore() )->issue( TokenStore::ACCESS, $user_id, 'client', 'grant', 3600 );
+
+		foreach ( array( '/wp-json/wp/v2/users/me', '/wp-json/audit-reader/other', '/wp-json/audit-reader/mcp-evil', '/wp-admin/', '/' ) as $uri ) {
+			$this->assertFalse( $this->bearer( $token, $uri ), $uri );
+		}
+	}
+
+	/**
+	 * Refresh tokens, revoked, expired, malformed and invented tokens never authenticate.
+	 */
+	public function test_unusable_tokens_are_ignored(): void {
+		$this->enable_oauth();
+		$user_id = self::factory()->user->create( array( 'role' => Role::NAME ) );
+		$store   = new TokenStore();
+
+		$this->assertFalse( $this->bearer( $store->issue( TokenStore::REFRESH, $user_id, 'client', 'grant', 3600 ) ), 'refresh token' );
+		$this->assertFalse( $this->bearer( $store->issue( TokenStore::ACCESS, $user_id, 'client', 'grant', -1 ) ), 'expired' );
+
+		$revoked = $store->issue( TokenStore::ACCESS, $user_id, 'client', 'grant', 3600 );
+		$store->revoke( $revoked );
+		$this->assertFalse( $this->bearer( $revoked ), 'revoked' );
+
+		$this->assertFalse( $this->bearer( 'wpar_at_' . str_repeat( 'A', 43 ) ), 'invented' );
+		$this->assertFalse( $this->bearer( 'not-a-token' ), 'foreign' );
+	}
+
+	/**
+	 * A token never overrides a user who is already authenticated.
+	 */
+	public function test_token_does_not_replace_existing_authentication(): void {
+		$this->enable_oauth();
+		$user_id = self::factory()->user->create( array( 'role' => Role::NAME ) );
+		$token   = ( new TokenStore() )->issue( TokenStore::ACCESS, $user_id, 'client', 'grant', 3600 );
+
+		$_SERVER['REQUEST_URI']        = '/wp-json/audit-reader/mcp';
+		$_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . $token;
+
+		$this->assertSame( 99, AccessGuard::authenticate_bearer( 99 ) );
+	}
+
+	/**
+	 * The capability is still required: a token of an ordinary user reads nothing.
+	 */
+	public function test_token_of_user_without_capability_is_forbidden(): void {
+		$this->enable_oauth();
+		$user_id = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+		$token   = ( new TokenStore() )->issue( TokenStore::ACCESS, $user_id, 'client', 'grant', 3600 );
+
+		$this->assertSame( $user_id, $this->bearer( $token ) );
+		wp_set_current_user( $user_id );
+		$this->assertDenied( ( new AccessGuard() )->check(), AccessGuard::FORBIDDEN, 403 );
+	}
+
+	/**
+	 * The kill switch stops tokens too.
+	 */
+	public function test_kill_switch_stops_tokens(): void {
+		$this->enable_oauth();
+		$user_id = self::factory()->user->create( array( 'role' => Role::NAME ) );
+		$token   = ( new TokenStore() )->issue( TokenStore::ACCESS, $user_id, 'client', 'grant', 3600 );
+		$this->bearer( $token );
+		wp_set_current_user( $user_id );
+
+		$this->configure( array( 'oauth_enabled' => true ) );
+
+		$this->assertDenied( ( new AccessGuard() )->check(), AccessGuard::DISABLED, 403 );
 	}
 }
