@@ -154,6 +154,10 @@ final class ConfigurationService implements Service {
 	 * @return array<int,array{test:string,status:string,label:string}>
 	 */
 	private function health(): array {
+		// A REST request does not load the administration includes the Site Health tests rely on.
+		foreach ( array( 'file', 'misc', 'plugin', 'theme', 'update' ) as $include ) {
+			require_once ABSPATH . 'wp-admin/includes/' . $include . '.php';
+		}
 		if ( ! class_exists( 'WP_Site_Health' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/class-wp-site-health.php';
 		}
