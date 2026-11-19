@@ -211,7 +211,9 @@ final class PluginsThemesService implements Service {
 			return 'not_found' === $cached['status'] ? null : $cached['data'];
 		}
 
+		// A REST request does not load these; plugins_api() and themes_api() live in different files.
 		require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
+		require_once ABSPATH . 'wp-admin/includes/theme.php';
 
 		$fields = array(
 			'last_updated'    => true,

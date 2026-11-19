@@ -73,6 +73,12 @@ jobs:
       - run: composer install --no-interaction --prefer-dist
       - run: npx --yes @wordpress/env@12.2.0 start
       - run: composer test:integration
+      - name: End-to-end over HTTP (every MCP tool, as a real client)
+        run: |
+          npx --yes @wordpress/env@12.2.0 run cli wp option update wpar_settings '{"enabled":true,"rate_limit":600}' --format=json
+          npx --yes @wordpress/env@12.2.0 run cli wp user create audit-agent audit-agent@example.invalid --role=audit_reader --user_pass="$(openssl rand -base64 24)" --porcelain
+          password=$(npx --yes @wordpress/env@12.2.0 run cli wp user application-password create audit-agent audit-reader --porcelain | grep -E '^[A-Za-z0-9]{24}$')
+          python3 bin/e2e-http.py audit-agent "$password"
 
   plugin-check:
     name: WordPress Plugin Check
