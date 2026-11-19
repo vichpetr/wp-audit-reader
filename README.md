@@ -14,6 +14,15 @@ npx wp-env start
 composer check
 ```
 
+| Command | Purpose |
+|---------|---------|
+| `npx wp-env start` / `stop` | Local WordPress (http://localhost:8888) with the plugin and MCP Adapter, PHP 8.2 |
+| `composer lint` | PHPCS (WordPress Coding Standards) |
+| `composer stan` | PHPStan level 8 |
+| `composer test` | PHPUnit unit suite |
+| `composer test:integration` | PHPUnit integration suite inside wp-env (needs `wp-env start`) |
+| `composer check` | lint + stan + test |
+
 See `CLAUDE.md` for principles and workflow.
 
 ## License
