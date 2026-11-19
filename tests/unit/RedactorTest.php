@@ -132,12 +132,12 @@ final class RedactorTest extends TestCase {
 	 * Known literal secrets are masked wherever they occur, even in unusual surroundings.
 	 */
 	public function test_known_secrets_are_masked_anywhere(): void {
-		$redactor = $this->redactor( array( 'Qw3rty-Un1que-Salt', 'ab' ) );
+		$redactor = $this->redactor( array( 'Qw3rty-Un1que-Salt', 'ab', 'root' ) );
 
-		$out = $redactor->redact_text( 'prefix:Qw3rty-Un1que-Salt:suffix and ab stays' );
+		$out = $redactor->redact_text( 'prefix:Qw3rty-Un1que-Salt:suffix and ab stays, root stays' );
 
 		$this->assertStringNotContainsString( 'Qw3rty-Un1que-Salt', $out );
-		$this->assertStringContainsString( 'ab stays', $out );
+		$this->assertStringContainsString( 'ab stays, root stays', $out );
 	}
 
 	/**
