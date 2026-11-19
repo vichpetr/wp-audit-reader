@@ -202,6 +202,50 @@ final class SafeFs {
 	}
 
 	/**
+	 * Lists the files directly inside a directory, without descending.
+	 *
+	 * @param string $dir Directory relative to the root; empty string for the root itself.
+	 * @return array{status:string,files:array<int,array<string,mixed>>}
+	 */
+	public function list_directory( string $dir = '' ): array {
+		$start = ( '' === $dir || '.' === $dir )
+			? array(
+				'status'   => self::OK,
+				'real'     => $this->root,
+				'relative' => '',
+			)
+			: $this->resolve( $dir );
+
+		if ( self::OK !== $start['status'] ) {
+			return array(
+				'status' => $start['status'],
+				'files'  => array(),
+			);
+		}
+		if ( ! is_dir( $start['real'] ) || ! is_readable( $start['real'] ) ) {
+			return array(
+				'status' => self::NOT_A_DIRECTORY,
+				'files'  => array(),
+			);
+		}
+
+		$names = scandir( $start['real'] );
+		$files = array();
+		foreach ( false === $names ? array() : $names as $name ) {
+			$absolute = $start['real'] . '/' . $name;
+			if ( '.' === $name || '..' === $name || ( is_dir( $absolute ) && ! is_link( $absolute ) ) ) {
+				continue;
+			}
+			$files[] = $this->describe( ( '' === $start['relative'] ? '' : $start['relative'] . '/' ) . $name, $absolute, false, 'sha256' );
+		}
+
+		return array(
+			'status' => self::OK,
+			'files'  => array_slice( $files, 0, $this->max_files ),
+		);
+	}
+
+	/**
 	 * Finds lines matching patterns. Returns line numbers and pattern names only, never the line text.
 	 *
 	 * @param string               $path     Path relative to the root.
