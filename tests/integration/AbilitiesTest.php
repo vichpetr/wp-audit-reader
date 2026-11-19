@@ -171,7 +171,7 @@ final class AbilitiesTest extends WP_UnitTestCase {
 		sort( $expected );
 
 		$this->assertSame( $expected, $names );
-		$this->assertCount( 5, $names );
+		$this->assertNotEmpty( $names );
 	}
 
 	/**

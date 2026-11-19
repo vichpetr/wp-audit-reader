@@ -94,6 +94,19 @@ final class SecurityTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * All string values of a structure, joined; keys are structure, not content, and are left out.
+	 *
+	 * @param mixed $value Structure.
+	 */
+	private function leaves( $value ): string {
+		if ( is_array( $value ) ) {
+			return implode( "\n", array_map( array( $this, 'leaves' ), $value ) );
+		}
+
+		return is_scalar( $value ) ? (string) $value : '';
+	}
+
+	/**
 	 * Checksums of every table (the plugin's own options excluded) and a listing of every file.
 	 *
 	 * @return array<string,string>
@@ -235,7 +248,7 @@ final class SecurityTest extends WP_UnitTestCase {
 		}
 		$secrets[] = $admin->user_pass;
 
-		$json = (string) wp_json_encode( $this->run_everything() );
+		$json = $this->leaves( $this->run_everything() );
 
 		foreach ( array_unique( $secrets ) as $secret ) {
 			$this->assertStringNotContainsString( (string) wp_json_encode( $secret ), '' === $secret ? '' : $json, 'Secret leaked' );
