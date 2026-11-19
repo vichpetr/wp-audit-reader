@@ -193,7 +193,7 @@ final class OAuthRegistrationTest extends WP_UnitTestCase {
 		foreach ( $cases as $label => $case ) {
 			$response = $this->register( $case[0] );
 			$this->assertSame( 400, $response->get_status(), $label );
-			$this->assertSame( $case[1], $response->get_data()['code'], $label );
+			$this->assertSame( $case[1], $response->get_data()['error'] ?? $response->get_data()['code'], $label );
 		}
 
 		$this->assertSame( 0, ( new ClientStore() )->count(), 'Nothing is stored for refused requests.' );

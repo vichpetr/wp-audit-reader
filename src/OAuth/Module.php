@@ -24,8 +24,34 @@ final class Module {
 	public static function hooks(): void {
 		add_action( 'init', array( self::class, 'serve_well_known' ), 0 );
 		Consent::hooks();
+		add_action( 'update_option_' . Settings::OPTION, array( self::class, 'revoke_when_switched_off' ), 10, 2 );
+		add_action( 'delete_user', array( self::class, 'revoke_for_user' ) );
 		add_action( 'rest_api_init', array( self::class, 'register_routes' ) );
 		add_filter( 'rest_post_dispatch', array( self::class, 'challenge' ), 10, 3 );
+	}
+
+	/**
+	 * Revokes every token as soon as OAuth, or the whole plugin, is switched off.
+	 *
+	 * @param mixed $old Previous settings.
+	 * @param mixed $updated New settings.
+	 */
+	public static function revoke_when_switched_off( $old, $updated ): void {
+		$before = Settings::sanitize( is_array( $old ) ? $old : array() );
+		$after  = Settings::sanitize( is_array( $updated ) ? $updated : array() );
+
+		if ( ( $before['oauth_enabled'] && ! $after['oauth_enabled'] ) || ( $before['enabled'] && ! $after['enabled'] ) ) {
+			( new TokenStore() )->revoke_all();
+		}
+	}
+
+	/**
+	 * Revokes the tokens of a user who is being deleted.
+	 *
+	 * @param mixed $user_id User ID.
+	 */
+	public static function revoke_for_user( $user_id ): void {
+		( new TokenStore() )->revoke_user( (int) $user_id );
 	}
 
 	/**
@@ -66,24 +92,44 @@ final class Module {
 	 * Registers the OAuth routes. They are public by design: access control happens inside the callbacks.
 	 */
 	public static function register_routes(): void {
-		register_rest_route(
-			Abilities::REST_NAMESPACE,
-			'/oauth/register',
-			array(
-				'methods'             => 'POST',
-				'callback'            => array( self::class, 'register_client' ),
-				'permission_callback' => '__return_true',
-			)
-		);
+		$endpoint = new TokenEndpoint();
+
+		foreach ( array(
+			'/oauth/register' => array( self::class, 'register_client' ),
+			'/oauth/token'    => array( $endpoint, 'token' ),
+			'/oauth/revoke'   => array( $endpoint, 'revoke' ),
+		) as $route => $callback ) {
+			register_rest_route(
+				Abilities::REST_NAMESPACE,
+				$route,
+				array(
+					'methods'             => 'POST',
+					'callback'            => $callback,
+					'permission_callback' => '__return_true',
+				)
+			);
+		}
 	}
 
 	/**
 	 * Registers a public client (RFC 7591).
 	 *
 	 * @param \WP_REST_Request $request Request.
-	 * @return \WP_REST_Response|\WP_Error
+	 * @return \WP_REST_Response
 	 */
 	public static function register_client( \WP_REST_Request $request ) {
+		$result = self::create_client( $request );
+
+		return is_wp_error( $result ) ? Gate::to_response( $result ) : $result;
+	}
+
+	/**
+	 * Validates a registration and stores the client.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	private static function create_client( \WP_REST_Request $request ) {
 		$admitted = ( new Gate() )->admit( 'oauth-register', self::REGISTRATIONS_PER_HOUR, HOUR_IN_SECONDS );
 
 		if ( is_wp_error( $admitted ) ) {

@@ -75,6 +75,27 @@ final class Gate {
 	}
 
 	/**
+	 * Renders an error in the OAuth wire format (RFC 6749 section 5.2).
+	 *
+	 * @param \WP_Error $error Error whose code is the OAuth error and whose data carries the HTTP status.
+	 */
+	public static function to_response( \WP_Error $error ): \WP_REST_Response {
+		$data   = $error->get_error_data();
+		$status = is_array( $data ) && isset( $data['status'] ) ? (int) $data['status'] : 400;
+
+		$response = new \WP_REST_Response(
+			array(
+				'error'             => $error->get_error_code(),
+				'error_description' => $error->get_error_message(),
+			),
+			$status
+		);
+		$response->header( 'Cache-Control', 'no-store' );
+
+		return $response;
+	}
+
+	/**
 	 * An OAuth style error: the code is the OAuth error, the status the HTTP one.
 	 *
 	 * @param string $code    OAuth error code.
