@@ -74,12 +74,12 @@ final class TokenStore {
 	 *
 	 * @param string $plain Presented token.
 	 * @param string $type  Expected type.
-	 * @return array{type:string,user_id:int,client_id:string,grant_id:string,created:int,expires:int}|null
+	 * @return array{type:string,user_id:int,client_id:string,grant_id:string,created:int,expires:int,used:bool}|null
 	 */
 	public function find( string $plain, string $type ): ?array {
 		$record = $this->record( $plain );
 
-		if ( null === $record || $record['type'] !== $type ) {
+		if ( null === $record || $record['type'] !== $type || $record['used'] ) {
 			return null;
 		}
 
@@ -90,7 +90,7 @@ final class TokenStore {
 	 * Looks a token up regardless of expiry; used to detect reuse of a rotated refresh token.
 	 *
 	 * @param string $plain Presented token.
-	 * @return array{type:string,user_id:int,client_id:string,grant_id:string,created:int,expires:int}|null
+	 * @return array{type:string,user_id:int,client_id:string,grant_id:string,created:int,expires:int,used:bool}|null
 	 */
 	public function record( string $plain ): ?array {
 		$type = self::type_of( $plain );
@@ -112,7 +112,34 @@ final class TokenStore {
 			'grant_id'  => (string) $value['grant_id'],
 			'created'   => (int) $value['created'],
 			'expires'   => (int) $value['expires'],
+			'used'      => ! empty( $value['used'] ),
 		);
+	}
+
+	/**
+	 * Marks a refresh token as used. Exactly one caller wins: the stored record is deleted first and only the
+	 * request that removed it leaves the tombstone, so a second presentation is recognised as reuse.
+	 *
+	 * @param string $plain Refresh token.
+	 * @return bool Whether this call consumed the token.
+	 */
+	public function consume( string $plain ): bool {
+		$record = $this->record( $plain );
+
+		if ( null === $record || self::REFRESH !== $record['type'] || $record['used'] ) {
+			return false;
+		}
+
+		$name = self::PREFIX . self::hash( $plain );
+
+		if ( ! delete_option( $name ) ) {
+			return false;
+		}
+
+		$record['used'] = true;
+		add_option( $name, $record, '', false );
+
+		return true;
 	}
 
 	/**
@@ -186,7 +213,7 @@ final class TokenStore {
 		$grants = array();
 
 		foreach ( $this->all() as $token ) {
-			if ( $token['expires'] <= $now ) {
+			if ( $token['expires'] <= $now || $token['used'] ) {
 				continue;
 			}
 			$id = $token['grant_id'];
@@ -227,7 +254,7 @@ final class TokenStore {
 	/**
 	 * Every stored token keyed by option name.
 	 *
-	 * @return array<string,array{type:string,user_id:int,client_id:string,grant_id:string,created:int,expires:int}>
+	 * @return array<string,array{type:string,user_id:int,client_id:string,grant_id:string,created:int,expires:int,used:bool}>
 	 */
 	private function all(): array {
 		global $wpdb;
@@ -246,6 +273,7 @@ final class TokenStore {
 					'grant_id'  => (string) $value['grant_id'],
 					'created'   => (int) $value['created'],
 					'expires'   => (int) $value['expires'],
+					'used'      => ! empty( $value['used'] ),
 				);
 			}
 		}
