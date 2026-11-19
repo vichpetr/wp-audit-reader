@@ -21,7 +21,7 @@ final class Settings {
 	/**
 	 * Default values.
 	 *
-	 * @return array{enabled:bool,ip_allowlist:string[],rate_limit:int,extra_patterns:string[],suspicious_words:string[],allowed_domains:string[]}
+	 * @return array{enabled:bool,ip_allowlist:string[],rate_limit:int,extra_patterns:string[],suspicious_words:string[],allowed_domains:string[],show_user_emails:bool}
 	 */
 	public static function defaults(): array {
 		return array(
@@ -30,6 +30,7 @@ final class Settings {
 			'rate_limit'       => self::DEFAULT_RATE_LIMIT,
 			'extra_patterns'   => array(),
 			'suspicious_words' => array(),
+			'show_user_emails' => false,
 			'allowed_domains'  => array(),
 		);
 	}
@@ -37,7 +38,7 @@ final class Settings {
 	/**
 	 * Current settings with defaults filled in.
 	 *
-	 * @return array{enabled:bool,ip_allowlist:string[],rate_limit:int,extra_patterns:string[],suspicious_words:string[],allowed_domains:string[]}
+	 * @return array{enabled:bool,ip_allowlist:string[],rate_limit:int,extra_patterns:string[],suspicious_words:string[],allowed_domains:string[],show_user_emails:bool}
 	 */
 	public static function all(): array {
 		$stored = get_option( self::OPTION, array() );
@@ -49,7 +50,7 @@ final class Settings {
 	 * Normalizes untrusted input into a complete, valid settings array.
 	 *
 	 * @param array<string,mixed> $input Raw settings.
-	 * @return array{enabled:bool,ip_allowlist:string[],rate_limit:int,extra_patterns:string[],suspicious_words:string[],allowed_domains:string[]}
+	 * @return array{enabled:bool,ip_allowlist:string[],rate_limit:int,extra_patterns:string[],suspicious_words:string[],allowed_domains:string[],show_user_emails:bool}
 	 */
 	public static function sanitize( array $input ): array {
 		$defaults = self::defaults();
@@ -75,6 +76,7 @@ final class Settings {
 				)
 			),
 			'suspicious_words' => self::to_list( $input['suspicious_words'] ?? array() ),
+			'show_user_emails' => ! empty( $input['show_user_emails'] ),
 			'allowed_domains'  => array_values(
 				array_filter(
 					array_map( 'strtolower', self::to_list( $input['allowed_domains'] ?? array() ) ),

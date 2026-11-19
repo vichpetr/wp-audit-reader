@@ -13,6 +13,7 @@ use WpAuditReader\Services\EnvironmentService;
 use WpAuditReader\Services\PluginIntegrityService;
 use WpAuditReader\Services\Service;
 use WpAuditReader\Services\SuspiciousFilesService;
+use WpAuditReader\Services\UsersAccessService;
 
 /**
  * Exposes a fixed list of read-only abilities and nothing else.
@@ -37,6 +38,7 @@ final class Abilities {
 			new PluginIntegrityService(),
 			new SuspiciousFilesService(),
 			new ContentScanService(),
+			new UsersAccessService(),
 		);
 	}
 
