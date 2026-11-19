@@ -40,6 +40,10 @@ final class Plugin {
 		Role::hooks();
 		AccessGuard::hooks();
 
+		if ( is_admin() ) {
+			Admin::hooks();
+		}
+
 		$missing = Requirements::missing_components(
 			function_exists( 'wp_register_ability' ),
 			class_exists( 'WP\MCP\Core\McpAdapter' )
