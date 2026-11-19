@@ -110,7 +110,7 @@ final class EnvelopeTest extends TestCase {
 	 */
 	public function test_finding_key_survives_known_secret_literal(): void {
 		$envelope = new Envelope(
-			new Redactor( '/var/www/html', array( 'root' ) ),
+			new Redactor( '/var/www/html', array( 'rootuser' ) ),
 			array(
 				'url'            => 'https://example.org',
 				'plugin_version' => '0.1.0',
@@ -118,11 +118,11 @@ final class EnvelopeTest extends TestCase {
 			)
 		);
 
-		$finding  = Finding::make( 'files/world-writable-record-root.php', Finding::WARN, 'Writable root.php', 'root.php' );
+		$finding  = Finding::make( 'files/world-writable-record-rootuser.php', Finding::WARN, 'Writable rootuser.php', 'rootuser.php' );
 		$response = $envelope->build( array(), array( $finding ) );
 
-		$this->assertSame( 'files/world-writable-record-root.php', $response['findings'][0]['finding_key'] );
-		$this->assertStringNotContainsString( 'root', $response['findings'][0]['title'] );
+		$this->assertSame( 'files/world-writable-record-rootuser.php', $response['findings'][0]['finding_key'] );
+		$this->assertStringNotContainsString( 'rootuser', $response['findings'][0]['title'] );
 		$this->assert_matches_schema( $response );
 	}
 

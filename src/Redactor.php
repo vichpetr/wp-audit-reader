@@ -50,7 +50,7 @@ final class Redactor {
 	 * Creates a redactor.
 	 *
 	 * @param string   $root           WordPress root directory.
-	 * @param string[] $known_secrets  Literal values to mask (values shorter than 4 characters are ignored).
+	 * @param string[] $known_secrets  Literal values to mask (values shorter than 6 characters are ignored: short names such as a database user "root" cannot be told apart from ordinary words).
 	 * @param string[] $extra_patterns Extra PCRE patterns with delimiters; invalid ones are dropped.
 	 */
 	public function __construct( string $root, array $known_secrets = array(), array $extra_patterns = array() ) {
@@ -59,7 +59,7 @@ final class Redactor {
 			array_filter(
 				array_map( 'strval', $known_secrets ),
 				static function ( string $secret ): bool {
-					return strlen( $secret ) >= 4;
+					return strlen( $secret ) >= 6;
 				}
 			)
 		);
@@ -132,10 +132,6 @@ final class Redactor {
 	 * @param string $text Text to scan.
 	 */
 	public function redact_text( string $text ): string {
-		foreach ( $this->known_secrets as $secret ) {
-			$text = str_replace( $secret, self::MASK, $text );
-		}
-
 		$rules = $this->rules;
 		foreach ( $this->extra_patterns as $pattern ) {
 			$rules[ $pattern ] = self::MASK;
@@ -147,6 +143,12 @@ final class Redactor {
 				return self::MASK;
 			}
 			$text = $replaced;
+		}
+
+		// Literals come after the patterns: a literal such as a weak database password must not
+		// destroy the context ("password=...") the patterns rely on.
+		foreach ( $this->known_secrets as $secret ) {
+			$text = str_replace( $secret, self::MASK, $text );
 		}
 
 		return $this->relativize_paths( $text );

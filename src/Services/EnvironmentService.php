@@ -49,7 +49,7 @@ final class EnvironmentService implements Service {
 	public function input_schema(): array {
 		return array(
 			'type'                 => 'object',
-			'properties'           => new \stdClass(),
+			'properties'           => array(),
 			'additionalProperties' => false,
 		);
 	}
