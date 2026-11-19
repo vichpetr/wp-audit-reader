@@ -106,6 +106,27 @@ final class EnvelopeTest extends TestCase {
 	}
 
 	/**
+	 * A known secret that happens to occur in a finding key does not rewrite the key.
+	 */
+	public function test_finding_key_survives_known_secret_literal(): void {
+		$envelope = new Envelope(
+			new Redactor( '/var/www/html', array( 'root' ) ),
+			array(
+				'url'            => 'https://example.org',
+				'plugin_version' => '0.1.0',
+				'wp_version'     => '7.1.5',
+			)
+		);
+
+		$finding  = Finding::make( 'files/world-writable-record-root.php', Finding::WARN, 'Writable root.php', 'root.php' );
+		$response = $envelope->build( array(), array( $finding ) );
+
+		$this->assertSame( 'files/world-writable-record-root.php', $response['findings'][0]['finding_key'] );
+		$this->assertStringNotContainsString( 'root', $response['findings'][0]['title'] );
+		$this->assert_matches_schema( $response );
+	}
+
+	/**
 	 * An oversized response is cut down, flagged and still valid.
 	 */
 	public function test_oversized_response_is_truncated(): void {

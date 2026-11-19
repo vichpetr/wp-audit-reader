@@ -1,0 +1,55 @@
+{
+	"$schema": "http://json-schema.org/draft-07/schema#",
+	"title": "plugin-integrity data",
+	"type": "object",
+	"required": [ "total", "items" ],
+	"additionalProperties": false,
+	"properties": {
+		"total": { "type": "integer", "minimum": 0 },
+		"items": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"required": [ "type", "slug", "version", "status", "counts", "files", "hashes" ],
+				"properties": {
+					"type": { "type": "string", "enum": [ "plugin", "theme" ] },
+					"slug": { "type": "string" },
+					"version": { "type": "string" },
+					"status": { "type": "string", "enum": [ "verified", "modified", "unverifiable", "error" ] },
+					"counts": {
+						"type": "object",
+						"required": [ "checked", "modified", "missing", "extra" ],
+						"properties": {
+							"checked": { "type": "integer", "minimum": 0 },
+							"modified": { "type": "integer", "minimum": 0 },
+							"missing": { "type": "integer", "minimum": 0 },
+							"extra": { "type": "integer", "minimum": 0 }
+						}
+					},
+					"files": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"required": [ "path", "status" ],
+							"properties": {
+								"path": { "type": "string" },
+								"status": { "type": "string", "enum": [ "modified", "missing", "extra" ] }
+							}
+						}
+					},
+					"hashes": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"required": [ "path", "sha256" ],
+							"properties": {
+								"path": { "type": "string" },
+								"sha256": { "type": "string" }
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
