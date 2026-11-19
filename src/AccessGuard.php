@@ -11,7 +11,7 @@ namespace WpAuditReader;
  * Decides whether the current request may read audit data.
  *
  * Checks run in a fixed order: kill switch, HTTPS, IP allowlist, IP rate limit, authentication,
- * Application Password, capability, user rate limit.
+ * Application Password or OAuth access token, capability, user rate limit.
  */
 final class AccessGuard {
 
@@ -29,6 +29,13 @@ final class AccessGuard {
 	 * @var int
 	 */
 	private static $app_password_user = 0;
+
+	/**
+	 * ID of the user authenticated by an OAuth access token in this request.
+	 *
+	 * @var int
+	 */
+	private static $oauth_user = 0;
 
 	/**
 	 * Last denial of this request, kept so the REST layer can answer with its real status.
@@ -67,6 +74,7 @@ final class AccessGuard {
 	 */
 	public static function hooks(): void {
 		add_action( 'application_password_did_authenticate', array( self::class, 'remember_app_password_user' ) );
+		add_filter( 'determine_current_user', array( self::class, 'authenticate_bearer' ), 30 );
 	}
 
 	/**
@@ -79,9 +87,70 @@ final class AccessGuard {
 	}
 
 	/**
-	 * Forgets the recorded Application Password user.
+	 * Authenticates a request that presents an OAuth access token to the audit endpoint. Any other request, and any
+	 * request already authenticated, is left untouched.
+	 *
+	 * @param int|false $user_id User determined so far.
+	 * @return int|false
+	 */
+	public static function authenticate_bearer( $user_id ) {
+		if ( $user_id || ! Settings::all()['oauth_enabled'] || ! self::is_audit_request() ) {
+			return $user_id;
+		}
+
+		$token = self::bearer_token();
+
+		if ( null === $token ) {
+			return $user_id;
+		}
+
+		$record = ( new OAuth\TokenStore() )->find( $token, OAuth\TokenStore::ACCESS );
+
+		if ( null === $record || ! get_userdata( $record['user_id'] ) ) {
+			return $user_id;
+		}
+
+		self::$oauth_user = $record['user_id'];
+
+		return $record['user_id'];
+	}
+
+	/**
+	 * Whether the request targets the MCP endpoint of this plugin.
+	 */
+	private static function is_audit_request(): bool {
+		$route = '/' . Abilities::REST_NAMESPACE . '/mcp';
+		$uri   = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
+		$path  = (string) wp_parse_url( $uri, PHP_URL_PATH );
+		$query = isset( $_GET['rest_route'] ) ? sanitize_text_field( wp_unslash( $_GET['rest_route'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- route detection only.
+
+		return rtrim( $query, '/' ) === $route || substr( rtrim( $path, '/' ), -strlen( '/' . rest_get_url_prefix() . $route ) ) === '/' . rest_get_url_prefix() . $route;
+	}
+
+	/**
+	 * The token of an Authorization: Bearer header, or null.
+	 */
+	private static function bearer_token(): ?string {
+		$header = '';
+		foreach ( array( 'HTTP_AUTHORIZATION', 'REDIRECT_HTTP_AUTHORIZATION' ) as $key ) {
+			if ( ! empty( $_SERVER[ $key ] ) ) {
+				$header = sanitize_text_field( wp_unslash( $_SERVER[ $key ] ) );
+				break;
+			}
+		}
+
+		if ( 1 !== preg_match( '/^Bearer ([A-Za-z0-9_-]{1,128})$/', $header, $match ) ) {
+			return null;
+		}
+
+		return $match[1];
+	}
+
+	/**
+	 * Forgets the recorded authentication.
 	 */
 	public static function reset(): void {
+		self::$oauth_user        = 0;
 		self::$app_password_user = 0;
 		self::$last_error        = null;
 	}
@@ -126,8 +195,8 @@ final class AccessGuard {
 			return $this->error( self::UNAUTHENTICATED, 401, __( 'Authentication is required.', 'wp-audit-reader' ) );
 		}
 
-		if ( self::$app_password_user !== $user_id ) {
-			return $this->error( self::APP_PASSWORD, 403, __( 'Only an Application Password is accepted.', 'wp-audit-reader' ) );
+		if ( self::$app_password_user !== $user_id && self::$oauth_user !== $user_id ) {
+			return $this->error( self::APP_PASSWORD, 403, __( 'Only an Application Password or an OAuth access token is accepted.', 'wp-audit-reader' ) );
 		}
 
 		if ( ! current_user_can( Role::CAP ) ) {
