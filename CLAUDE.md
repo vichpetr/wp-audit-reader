@@ -10,7 +10,7 @@ Read-only MCP audit plugin for WordPress. Spec and task list: https://app.notion
 
 ## Commands
 
-- `npx wp-env start` — local WordPress with the plugin mounted
+- `npx @wordpress/env@12.2.0 start` — local WordPress with the plugin mounted
 - `composer lint` — PHPCS (WordPress Coding Standards)
 - `composer stan` — PHPStan level 8
 - `composer test` — PHPUnit

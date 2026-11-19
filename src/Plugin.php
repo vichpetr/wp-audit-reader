@@ -19,6 +19,7 @@ final class Plugin {
 		$problems = Requirements::blocking( PHP_VERSION, get_bloginfo( 'version' ) );
 
 		if ( array() === $problems ) {
+			Role::register();
 			return;
 		}
 
@@ -36,6 +37,7 @@ final class Plugin {
 	 */
 	public static function boot(): void {
 		add_action( 'init', array( self::class, 'load_textdomain' ) );
+		Role::hooks();
 
 		$missing = Requirements::missing_components(
 			function_exists( 'wp_register_ability' ),
