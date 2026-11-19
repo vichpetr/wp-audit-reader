@@ -202,6 +202,55 @@ final class SafeFs {
 	}
 
 	/**
+	 * Reads the beginning of a text file. The only content-returning method; callers must pass the text through the
+	 * Redactor and use it for configuration files that are meant to be reviewed (.htaccess, robots.txt), never for code.
+	 *
+	 * @param string $path      Path relative to the root.
+	 * @param int    $max_bytes Maximum bytes returned.
+	 * @return array{status:string,path:string,text:string,truncated:bool}
+	 */
+	public function read_excerpt( string $path, int $max_bytes = 8192 ): array {
+		$result   = array(
+			'status'    => self::OK,
+			'path'      => $path,
+			'text'      => '',
+			'truncated' => false,
+		);
+		$resolved = $this->resolve( $path );
+
+		if ( self::OK !== $resolved['status'] ) {
+			$result['status'] = $resolved['status'];
+			return $result;
+		}
+		$result['path'] = $resolved['relative'];
+
+		if ( ! is_file( $resolved['real'] ) ) {
+			$result['status'] = self::NOT_FOUND;
+			return $result;
+		}
+		if ( ! is_readable( $resolved['real'] ) ) {
+			$result['status'] = self::UNREADABLE;
+			return $result;
+		}
+
+		$max_bytes = max( 1, min( $max_bytes, $this->max_bytes ) );
+		$handle    = fopen( $resolved['real'], 'rb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- read-only, path already confined to the root.
+		if ( false === $handle ) {
+			$result['status'] = self::UNREADABLE;
+			return $result;
+		}
+
+		$text = fread( $handle, $max_bytes + 1 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- read-only excerpt.
+		fclose( $handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- closes the read-only handle above.
+
+		$text                = false === $text ? '' : $text;
+		$result['truncated'] = strlen( $text ) > $max_bytes;
+		$result['text']      = substr( $text, 0, $max_bytes );
+
+		return $result;
+	}
+
+	/**
 	 * Lists the files directly inside a directory, without descending.
 	 *
 	 * @param string $dir Directory relative to the root; empty string for the root itself.
