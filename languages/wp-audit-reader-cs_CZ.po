@@ -1,0 +1,26 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: WP Audit Reader 0.1.0\n"
+"Language: cs_CZ\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2;\n"
+"X-Domain: wp-audit-reader\n"
+
+msgid "WP Audit Reader cannot be activated"
+msgstr "WP Audit Reader nelze aktivovat"
+
+#, php-format
+msgid "WP Audit Reader requires PHP %s or newer."
+msgstr "WP Audit Reader vyžaduje PHP %s nebo novější."
+
+#, php-format
+msgid "WP Audit Reader requires WordPress %s or newer."
+msgstr "WP Audit Reader vyžaduje WordPress %s nebo novější."
+
+msgid "WP Audit Reader is inactive: the WordPress Abilities API is not available."
+msgstr "WP Audit Reader je neaktivní: WordPress Abilities API není dostupné."
+
+msgid "WP Audit Reader is inactive: the MCP Adapter plugin is not active."
+msgstr "WP Audit Reader je neaktivní: plugin MCP Adapter není aktivní."

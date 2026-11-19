@@ -1,6 +1,7 @@
 <?xml version="1.0"?>
 <ruleset name="WP Audit Reader">
 	<file>wp-audit-reader.php</file>
+	<file>uninstall.php</file>
 	<file>src</file>
 	<file>tests</file>
 	<exclude-pattern>vendor/*</exclude-pattern>
@@ -10,6 +11,18 @@
 	<config name="minimum_wp_version" value="6.9"/>
 	<rule ref="WordPress"/>
 	<rule ref="PHPCompatibilityWP"/>
+	<rule ref="WordPress.Files.FileName">
+		<exclude name="WordPress.Files.FileName.InvalidClassFileName"/>
+		<exclude name="WordPress.Files.FileName.NotHyphenatedLowercase"/>
+	</rule>
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<properties>
+			<property name="prefixes" type="array">
+				<element value="WpAuditReader"/>
+				<element value="wpar"/>
+			</property>
+		</properties>
+	</rule>
 	<rule ref="WordPress.WP.I18n">
 		<properties>
 			<property name="text_domain" type="array">

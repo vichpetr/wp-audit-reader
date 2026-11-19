@@ -1,0 +1,32 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: WP Audit Reader 0.1.0\n"
+"Report-Msgid-Bugs-To: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Domain: wp-audit-reader\n"
+
+#: src/Plugin.php
+msgid "WP Audit Reader cannot be activated"
+msgstr ""
+
+#. translators: %s: minimum PHP version.
+#: src/Plugin.php
+#, php-format
+msgid "WP Audit Reader requires PHP %s or newer."
+msgstr ""
+
+#. translators: %s: minimum WordPress version.
+#: src/Plugin.php
+#, php-format
+msgid "WP Audit Reader requires WordPress %s or newer."
+msgstr ""
+
+#: src/Plugin.php
+msgid "WP Audit Reader is inactive: the WordPress Abilities API is not available."
+msgstr ""
+
+#: src/Plugin.php
+msgid "WP Audit Reader is inactive: the MCP Adapter plugin is not active."
+msgstr ""
