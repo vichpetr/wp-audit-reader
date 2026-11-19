@@ -13,3 +13,6 @@
 /phpstan.neon.dist export-ignore
 /phpunit.xml.dist export-ignore
 /.wp-env.json   export-ignore
+/bin            export-ignore
+/composer.json  export-ignore
+/composer.lock  export-ignore

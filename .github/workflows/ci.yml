@@ -91,6 +91,20 @@ jobs:
           # The CDN names in the content scan allowlist are data for detection, not offloaded assets.
           ignore-codes: PluginCheck.CodeAnalysis.Offloading.OffloadedContent
 
+  package:
+    name: Package check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bin/build-release.sh
+      - name: Package holds exactly the runtime files
+        run: |
+          unzip -l dist/wp-audit-reader-*.zip | tee /tmp/listing.txt
+          grep -q 'wp-audit-reader/wp-audit-reader.php' /tmp/listing.txt
+          grep -q 'wp-audit-reader/schemas/envelope.schema.json' /tmp/listing.txt
+          grep -q 'wp-audit-reader/data/suspicious-patterns.json' /tmp/listing.txt
+          ! grep -qE 'tests/|vendor/|\.github|composer\.' /tmp/listing.txt
+
   composer-audit:
     name: Composer audit
     runs-on: ubuntu-latest

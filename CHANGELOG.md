@@ -6,3 +6,5 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ### Added
 - Project skeleton.
+- Seven read-only audit abilities, a dedicated MCP server, administration page with kill switch and request log.
+- Release workflow: ZIP, SHA-256 checksums and a tree hash for self-checks.
