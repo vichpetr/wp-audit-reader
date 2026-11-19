@@ -332,6 +332,19 @@ final class SafeFsTest extends TestCase {
 	}
 
 	/**
+	 * Directory listing is flat and files only.
+	 */
+	public function test_list_directory_is_not_recursive(): void {
+		$fs = new SafeFs( $this->root );
+
+		$listing = $fs->list_directory();
+
+		$this->assertSame( SafeFs::OK, $listing['status'] );
+		$this->assertSame( array( 'a.txt', 'b.txt', 'index.php' ), array_column( $listing['files'], 'path' ) );
+		$this->assertSame( SafeFs::OUTSIDE_ROOT, $fs->list_directory( '../outside' )['status'] );
+	}
+
+	/**
 	 * A non-existent root is a configuration error.
 	 */
 	public function test_missing_root_throws(): void {
