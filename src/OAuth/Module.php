@@ -23,6 +23,7 @@ final class Module {
 	 */
 	public static function hooks(): void {
 		add_action( 'init', array( self::class, 'serve_well_known' ), 0 );
+		Consent::hooks();
 		add_action( 'rest_api_init', array( self::class, 'register_routes' ) );
 		add_filter( 'rest_post_dispatch', array( self::class, 'challenge' ), 10, 3 );
 	}
