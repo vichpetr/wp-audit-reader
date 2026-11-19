@@ -1,6 +1,7 @@
 * text=auto eol=lf
 
 .gitkeep        export-ignore
+/.gitleaks.toml export-ignore
 /.github        export-ignore
 /tests          export-ignore
 /docs           export-ignore
