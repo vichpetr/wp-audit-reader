@@ -39,6 +39,8 @@ final class Plugin {
 		add_action( 'init', array( self::class, 'load_textdomain' ) );
 		Role::hooks();
 		AccessGuard::hooks();
+		add_action( 'update_option_' . Settings::OPTION, array( self::class, 'remember_settings_change' ) );
+		add_action( 'add_option_' . Settings::OPTION, array( self::class, 'remember_settings_change' ) );
 
 		if ( is_admin() ) {
 			Admin::hooks();
@@ -69,6 +71,13 @@ final class Plugin {
 				}
 			);
 		}
+	}
+
+	/**
+	 * Records when the settings last changed, for the self-check.
+	 */
+	public static function remember_settings_change(): void {
+		update_option( Services\SelfCheckService::CHANGED_OPTION, time(), false );
 	}
 
 	/**

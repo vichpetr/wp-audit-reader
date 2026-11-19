@@ -1,0 +1,74 @@
+{
+	"$schema": "http://json-schema.org/draft-07/schema#",
+	"title": "self-check data",
+	"type": "object",
+	"required": [ "plugin", "role", "settings", "abilities", "update", "integrity" ],
+	"additionalProperties": false,
+	"properties": {
+		"plugin": {
+			"type": "object",
+			"required": [ "version" ],
+			"properties": { "version": { "type": "string" } }
+		},
+		"role": {
+			"type": "object",
+			"required": [ "exists", "minimal", "capabilities", "users" ],
+			"properties": {
+				"exists": { "type": "boolean" },
+				"minimal": { "type": "boolean" },
+				"capabilities": { "type": "array", "items": { "type": "string" } },
+				"users": { "type": "integer", "minimum": 0 }
+			}
+		},
+		"settings": {
+			"type": "object",
+			"required": [ "enabled", "changed_at" ],
+			"properties": {
+				"enabled": { "type": "boolean" },
+				"changed_at": { "type": [ "string", "null" ] }
+			}
+		},
+		"abilities": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"required": [ "name", "readonly", "destructive", "idempotent", "mcp_public" ],
+				"properties": {
+					"name": { "type": "string" },
+					"readonly": { "type": "boolean" },
+					"destructive": { "type": "boolean" },
+					"idempotent": { "type": "boolean" },
+					"mcp_public": { "type": "boolean" }
+				}
+			}
+		},
+		"update": {
+			"type": "object",
+			"required": [ "available", "version" ],
+			"properties": {
+				"available": { "type": "boolean" },
+				"version": { "type": [ "string", "null" ] }
+			}
+		},
+		"integrity": {
+			"type": "object",
+			"required": [ "tree_hash", "file_count", "truncated", "files" ],
+			"properties": {
+				"tree_hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+				"file_count": { "type": "integer", "minimum": 0 },
+				"truncated": { "type": "boolean" },
+				"files": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"required": [ "path", "sha256" ],
+						"properties": {
+							"path": { "type": "string" },
+							"sha256": { "type": "string" }
+						}
+					}
+				}
+			}
+		}
+	}
+}

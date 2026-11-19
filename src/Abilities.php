@@ -13,6 +13,7 @@ use WpAuditReader\Services\CoreIntegrityService;
 use WpAuditReader\Services\EnvironmentService;
 use WpAuditReader\Services\PluginIntegrityService;
 use WpAuditReader\Services\PluginsThemesService;
+use WpAuditReader\Services\SelfCheckService;
 use WpAuditReader\Services\Service;
 use WpAuditReader\Services\SuspiciousFilesService;
 use WpAuditReader\Services\UsersAccessService;
@@ -35,6 +36,7 @@ final class Abilities {
 	 */
 	public static function services(): array {
 		return array(
+			new SelfCheckService(),
 			new EnvironmentService(),
 			new PluginsThemesService(),
 			new CoreIntegrityService(),
