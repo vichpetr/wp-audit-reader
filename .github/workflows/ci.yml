@@ -88,6 +88,8 @@ jobs:
           build-dir: build/wp-audit-reader
           wp-version: latest
           exclude-checks: plugin_readme
+          # The CDN names in the content scan allowlist are data for detection, not offloaded assets.
+          ignore-codes: PluginCheck.CodeAnalysis.Offloading.OffloadedContent
 
   composer-audit:
     name: Composer audit
