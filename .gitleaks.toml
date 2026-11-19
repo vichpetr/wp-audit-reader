@@ -1,0 +1,10 @@
+title = "WP Audit Reader"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fake secrets used to test the Redactor"
+paths = [
+  '''tests/fixtures/secret-corpus\.php''',
+]
