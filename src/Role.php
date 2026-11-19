@@ -35,9 +35,20 @@ final class Role {
 	}
 
 	/**
+	 * Creates the role when it is missing, for example after the plugin files were replaced by an update
+	 * (activation hooks do not run then). An existing role is left alone: tampering is reported by the self-check.
+	 */
+	public static function ensure(): void {
+		if ( ( is_admin() || ( defined( 'WP_CLI' ) && WP_CLI ) ) && null === get_role( self::NAME ) ) {
+			self::register();
+		}
+	}
+
+	/**
 	 * Registers the hooks that keep the account out of the admin and the login form.
 	 */
 	public static function hooks(): void {
+		add_action( 'init', array( self::class, 'ensure' ), 20 );
 		add_filter( 'authenticate', array( self::class, 'block_login' ), 100 );
 		add_action( 'admin_init', array( self::class, 'block_admin' ), 0 );
 	}

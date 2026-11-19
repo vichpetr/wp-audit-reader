@@ -122,4 +122,32 @@ final class RoleTest extends WP_UnitTestCase {
 
 		$this->assertTrue( true );
 	}
+
+	/**
+	 * A missing role is created again when the administration or WP-CLI loads, e.g. after a plugin update.
+	 */
+	public function test_missing_role_is_recreated_in_admin(): void {
+		remove_role( Role::NAME );
+		$this->assertNull( get_role( Role::NAME ) );
+
+		Role::ensure();
+		$this->assertNull( get_role( Role::NAME ), 'Front-end requests must not create the role' );
+
+		set_current_screen( 'dashboard' );
+		Role::ensure();
+
+		$this->assertSame( array( Role::CAP => true ), get_role( Role::NAME )->capabilities );
+	}
+
+	/**
+	 * An existing role is never rewritten by ensure().
+	 */
+	public function test_existing_role_is_left_alone(): void {
+		get_role( Role::NAME )->add_cap( 'edit_posts' );
+		set_current_screen( 'dashboard' );
+
+		Role::ensure();
+
+		$this->assertArrayHasKey( 'edit_posts', get_role( Role::NAME )->capabilities );
+	}
 }
