@@ -1,0 +1,40 @@
+{
+	"$schema": "http://json-schema.org/draft-07/schema#",
+	"title": "content-scan data",
+	"type": "object",
+	"required": [ "source", "scanned", "items" ],
+	"additionalProperties": false,
+	"properties": {
+		"source": { "type": "string", "enum": [ "posts", "comments", "options", "postmeta" ] },
+		"scanned": { "type": "integer", "minimum": 0 },
+		"items": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"required": [ "type", "id", "status", "modified", "author", "hits" ],
+				"properties": {
+					"type": { "type": "string", "enum": [ "post", "comment", "option", "meta" ] },
+					"id": { "type": "string" },
+					"status": { "type": "string" },
+					"modified": { "type": "string" },
+					"author": { "type": "string" },
+					"hits": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"required": [ "rule", "severity", "field", "domain", "count", "context" ],
+							"properties": {
+								"rule": { "type": "string" },
+								"severity": { "type": "string", "enum": [ "info", "warn", "critical" ] },
+								"field": { "type": "string" },
+								"domain": { "type": [ "string", "null" ] },
+								"count": { "type": "integer", "minimum": 1 },
+								"context": { "type": "string", "maxLength": 160 }
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
