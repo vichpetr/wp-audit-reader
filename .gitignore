@@ -10,3 +10,4 @@
 .env
 *.log
 /dist/
+/.wp-env.override.json
