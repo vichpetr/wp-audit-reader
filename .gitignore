@@ -1,0 +1,11 @@
+/vendor/
+/node_modules/
+/.phpunit.result.cache
+/.phpcs.xml
+/phpcs.xml
+/phpstan.neon
+/phpunit.xml
+/build/
+.DS_Store
+.env
+*.log
