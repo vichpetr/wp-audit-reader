@@ -35,7 +35,7 @@
 		"lint": "phpcs",
 		"stan": "phpstan analyse --memory-limit=1G",
 		"test": "phpunit --testsuite unit",
-		"test:integration": "npx wp-env run tests-cli --env-cwd=wp-content/plugins/wp-audit-reader vendor/bin/phpunit --testsuite integration",
+		"test:integration": "npx @wordpress/env@12.2.0 run tests-cli --env-cwd=wp-content/plugins/wp-audit-reader vendor/bin/phpunit --testsuite integration",
 		"check": [ "@lint", "@stan", "@test" ]
 	}
 }

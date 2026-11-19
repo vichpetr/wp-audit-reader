@@ -10,13 +10,13 @@ Requires Docker, Node and Composer.
 
 ```bash
 composer install
-npx wp-env start
+npx @wordpress/env@12.2.0 start
 composer check
 ```
 
 | Command | Purpose |
 |---------|---------|
-| `npx wp-env start` / `stop` | Local WordPress (http://localhost:8888) with the plugin and MCP Adapter, PHP 8.2 |
+| `npx @wordpress/env@12.2.0 start` / `stop` | Local WordPress (http://localhost:8888) with the plugin and MCP Adapter, PHP 8.2 |
 | `composer lint` | PHPCS (WordPress Coding Standards) |
 | `composer stan` | PHPStan level 8 |
 | `composer test` | PHPUnit unit suite |
