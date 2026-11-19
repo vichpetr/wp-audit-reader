@@ -1,0 +1,39 @@
+# Threat model
+
+## Goal and non-goals
+
+The plugin lets an agent read the state of a WordPress site. It never changes the site, installs or runs foreign code, reads server access logs or shows secrets.
+
+## What an attacker could want
+
+| Threat | Control |
+|--------|---------|
+| Use the plugin to change the site | No write capability, ability or route exists; abilities are annotated read-only; tests snapshot all tables and files around every ability call |
+| Use the audit account for anything else | Role with one capability; the account cannot log in to the administration or the login form; REST access is confined to `/audit-reader/`; only Application Passwords (never cookies) are accepted |
+| Steal secrets through the output | Single `Redactor` over every output (hashes, salts, DB credentials, tokens, keys, cookies, URL parameters); `wp-config.php` is never returned; a corpus of known secrets is checked against every ability in CI |
+| Read files outside the site | `SafeFs` is the only filesystem layer: real path must stay inside the root, no `..`, no null bytes, no symlinks out; size and time limits; code is never returned, only path, line and pattern name |
+| Abuse by a stolen password | HTTPS only, optional IP allowlist, rate limit per address and user, kill switch off by default, request log, one-click revocation |
+| Tamper with the plugin | `self-check` reports a tree hash of the plugin files; the agent compares it with the value published with the GitHub Release |
+| Poisoned content (prompt injection) | Content is analysed as text; output carries 160-character excerpts at most and structured fields; treat excerpts as untrusted data |
+
+## What the plugin reads
+
+See [data-read.md](data-read.md).
+
+## When the site is compromised
+
+PHP running on a compromised site can bypass or lie to this plugin. Results from such a site are not trustworthy and must be confirmed from the hosting side. Do not install the plugin on a site that is known to be compromised until it has been cleaned. A mismatching `self-check` tree hash means: stop, treat every result as untrusted, and open a critical ticket.
+
+## Known limits
+
+- Detection is pattern based; a clever attacker avoids the patterns.
+- The client address is `REMOTE_ADDR`; behind a proxy it must be passed through by the web server.
+- The rate limiter and the request log are the only things the plugin writes besides its settings (own transients and option, no site data).
+- The MCP Adapter keeps session records for the connected user.
+- WordPress core allows anonymous listing of authors at `/wp/v2/users`; `users-access` reports it.
+
+## Switching it off
+
+1. Tools → Audit Reader → Disable access (immediate).
+2. Delete the Application Password of the audit user, or the user.
+3. Deactivate or delete the plugin.
