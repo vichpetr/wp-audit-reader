@@ -237,7 +237,7 @@ final class SafeFs {
 			return $result;
 		}
 
-		$handle = fopen( $resolved['real'], 'rb' );
+		$handle = fopen( $resolved['real'], 'rb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- read-only, path already confined to the root.
 		if ( false === $handle ) {
 			$result['status'] = self::UNREADABLE;
 			return $result;
@@ -275,7 +275,7 @@ final class SafeFs {
 			}
 		}
 
-		fclose( $handle );
+		fclose( $handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- closes the read-only handle above.
 
 		return $result;
 	}
