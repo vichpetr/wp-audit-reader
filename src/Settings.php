@@ -21,21 +21,23 @@ final class Settings {
 	/**
 	 * Default values.
 	 *
-	 * @return array{enabled:bool,ip_allowlist:string[],rate_limit:int,extra_patterns:string[]}
+	 * @return array{enabled:bool,ip_allowlist:string[],rate_limit:int,extra_patterns:string[],suspicious_words:string[],allowed_domains:string[]}
 	 */
 	public static function defaults(): array {
 		return array(
-			'enabled'        => false,
-			'ip_allowlist'   => array(),
-			'rate_limit'     => self::DEFAULT_RATE_LIMIT,
-			'extra_patterns' => array(),
+			'enabled'          => false,
+			'ip_allowlist'     => array(),
+			'rate_limit'       => self::DEFAULT_RATE_LIMIT,
+			'extra_patterns'   => array(),
+			'suspicious_words' => array(),
+			'allowed_domains'  => array(),
 		);
 	}
 
 	/**
 	 * Current settings with defaults filled in.
 	 *
-	 * @return array{enabled:bool,ip_allowlist:string[],rate_limit:int,extra_patterns:string[]}
+	 * @return array{enabled:bool,ip_allowlist:string[],rate_limit:int,extra_patterns:string[],suspicious_words:string[],allowed_domains:string[]}
 	 */
 	public static function all(): array {
 		$stored = get_option( self::OPTION, array() );
@@ -47,7 +49,7 @@ final class Settings {
 	 * Normalizes untrusted input into a complete, valid settings array.
 	 *
 	 * @param array<string,mixed> $input Raw settings.
-	 * @return array{enabled:bool,ip_allowlist:string[],rate_limit:int,extra_patterns:string[]}
+	 * @return array{enabled:bool,ip_allowlist:string[],rate_limit:int,extra_patterns:string[],suspicious_words:string[],allowed_domains:string[]}
 	 */
 	public static function sanitize( array $input ): array {
 		$defaults = self::defaults();
@@ -55,20 +57,29 @@ final class Settings {
 		$rate = isset( $input['rate_limit'] ) ? (int) $input['rate_limit'] : $defaults['rate_limit'];
 
 		return array(
-			'enabled'        => ! empty( $input['enabled'] ),
-			'ip_allowlist'   => array_values(
+			'enabled'          => ! empty( $input['enabled'] ),
+			'ip_allowlist'     => array_values(
 				array_filter(
 					self::to_list( $input['ip_allowlist'] ?? array() ),
 					array( IpMatcher::class, 'is_valid_entry' )
 				)
 			),
-			'rate_limit'     => min( self::MAX_RATE_LIMIT, max( self::MIN_RATE_LIMIT, $rate ) ),
-			'extra_patterns' => array_values(
+			'rate_limit'       => min( self::MAX_RATE_LIMIT, max( self::MIN_RATE_LIMIT, $rate ) ),
+			'extra_patterns'   => array_values(
 				array_filter(
 					self::to_list( $input['extra_patterns'] ?? array() ),
 					static function ( string $pattern ): bool {
 						// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- probing pattern validity.
 						return false !== @preg_match( $pattern, '' );
+					}
+				)
+			),
+			'suspicious_words' => self::to_list( $input['suspicious_words'] ?? array() ),
+			'allowed_domains'  => array_values(
+				array_filter(
+					array_map( 'strtolower', self::to_list( $input['allowed_domains'] ?? array() ) ),
+					static function ( string $domain ): bool {
+						return 1 === preg_match( '/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}$/', $domain );
 					}
 				)
 			),
