@@ -1,0 +1,57 @@
+{
+	"eval-decoder": {
+		"regex": "~\\beval\\s*\\(\\s*(?:base64_decode|gzinflate|gzuncompress|str_rot13|rawurldecode|urldecode)\\s*\\(~i",
+		"severity": "critical",
+		"description": "eval of a decoded string"
+	},
+	"eval-request": {
+		"regex": "~\\beval\\s*\\(\\s*\\$_(?:POST|GET|REQUEST|COOKIE|SERVER)\\b~i",
+		"severity": "critical",
+		"description": "eval of request data"
+	},
+	"exec-request": {
+		"regex": "~\\b(?:system|exec|shell_exec|passthru|popen|proc_open)\\s*\\(\\s*\\$_(?:POST|GET|REQUEST|COOKIE)\\b~i",
+		"severity": "critical",
+		"description": "command execution with request data"
+	},
+	"inflate-decoder": {
+		"regex": "~\\b(?:gzinflate|gzuncompress|gzdecode)\\s*\\(\\s*(?:base64_decode|str_rot13)\\s*\\(~i",
+		"severity": "critical",
+		"description": "decompression of an encoded payload"
+	},
+	"preg-replace-e": {
+		"regex": "~\\bpreg_replace\\s*\\(\\s*(['\"]).{1,200}/[a-z]*e[a-z]*\\1~is",
+		"severity": "critical",
+		"description": "preg_replace with the e modifier"
+	},
+	"assert-variable": {
+		"regex": "~\\bassert\\s*\\(\\s*\\$[a-z_]~i",
+		"severity": "warn",
+		"description": "assert called on a variable"
+	},
+	"create-function": {
+		"regex": "~\\bcreate_function\\s*\\(~i",
+		"severity": "warn",
+		"description": "create_function"
+	},
+	"eval-call": {
+		"regex": "~\\beval\\s*\\(~i",
+		"severity": "warn",
+		"description": "eval"
+	},
+	"shell-function": {
+		"regex": "~\\b(?:shell_exec|passthru|proc_open|popen|pcntl_exec)\\s*\\(~i",
+		"severity": "warn",
+		"description": "shell execution function"
+	},
+	"system-call": {
+		"regex": "~\\bsystem\\s*\\(~i",
+		"severity": "warn",
+		"description": "system"
+	},
+	"obfuscated-line": {
+		"regex": "~^[^\\r\\n]{3000,}~",
+		"severity": "warn",
+		"description": "very long compact line"
+	}
+}

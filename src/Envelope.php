@@ -76,7 +76,17 @@ final class Envelope {
 			'next_cursor'    => $next_cursor,
 		);
 
-		return $this->redactor->redact( $this->fit( $response ) );
+		$fitted   = $this->fit( $response );
+		$redacted = $this->redactor->redact( $fitted );
+
+		// Finding keys are validated slugs; masking a known literal inside one would break the contract with the tickets.
+		foreach ( $fitted['findings'] as $index => $finding ) {
+			if ( isset( $redacted['findings'][ $index ] ) ) {
+				$redacted['findings'][ $index ]['finding_key'] = $finding['finding_key'];
+			}
+		}
+
+		return $redacted;
 	}
 
 	/**
