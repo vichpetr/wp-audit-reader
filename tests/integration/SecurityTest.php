@@ -167,6 +167,10 @@ final class SecurityTest extends WP_UnitTestCase {
 
 		$attempts = array(
 			array( 'GET', '/wp/v2/settings' ),
+			array( 'GET', '/wp/v2/users/me' ),
+			array( 'POST', '/wp/v2/users/me' ),
+			array( 'GET', '/wp/v2/posts' ),
+			array( 'GET', '/wp-abilities/v1/abilities' ),
 			array( 'GET', '/wp/v2/plugins' ),
 			array( 'POST', '/wp/v2/posts' ),
 			array( 'POST', '/wp/v2/users' ),
@@ -191,7 +195,7 @@ final class SecurityTest extends WP_UnitTestCase {
 			);
 			$status = rest_do_request( $request )->get_status();
 
-			$this->assertContains( $status, array( 400, 401, 403 ), "$method $route returned $status" );
+			$this->assertContains( $status, array( 401, 403 ), "$method $route returned $status" );
 		}
 		$this->assertSame( 'publish', get_post_status( $post_id ) );
 	}

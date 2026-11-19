@@ -51,6 +51,7 @@ final class Role {
 		add_action( 'init', array( self::class, 'ensure' ), 20 );
 		add_filter( 'authenticate', array( self::class, 'block_login' ), 100 );
 		add_action( 'admin_init', array( self::class, 'block_admin' ), 0 );
+		add_filter( 'rest_pre_dispatch', array( self::class, 'confine_rest' ), 10, 3 );
 	}
 
 	/**
@@ -68,6 +69,29 @@ final class Role {
 		}
 
 		return $user;
+	}
+
+	/**
+	 * Keeps an audit_reader user inside the plugin's own REST namespace: every other route, including their own
+	 * profile (/wp/v2/users/me), is refused.
+	 *
+	 * @param mixed            $result  Pre-dispatch result.
+	 * @param \WP_REST_Server  $server  Server.
+	 * @param \WP_REST_Request $request Request.
+	 * @return mixed
+	 */
+	public static function confine_rest( $result, $server, $request ) {
+		unset( $server );
+
+		if ( ! $request instanceof \WP_REST_Request || ! is_user_logged_in() || ! self::has_role( wp_get_current_user() ) ) {
+			return $result;
+		}
+
+		if ( 0 === strpos( $request->get_route(), '/' . Abilities::REST_NAMESPACE . '/' ) ) {
+			return $result;
+		}
+
+		return new \WP_Error( 'audit_reader_route_forbidden', __( 'This account may only use the audit endpoint.', 'wp-audit-reader' ), array( 'status' => 403 ) );
 	}
 
 	/**
