@@ -1,0 +1,175 @@
+{
+	"$schema": "http://json-schema.org/draft-07/schema#",
+	"title": "configuration data",
+	"type": "object",
+	"required": [
+		"files",
+		"rest",
+		"xmlrpc",
+		"site_health",
+		"consent_managers",
+		"external_scripts"
+	],
+	"additionalProperties": false,
+	"properties": {
+		"files": {
+			"type": "object",
+			"required": [
+				"htaccess",
+				"robots",
+				"wp_config",
+				"uploads",
+				"readme_html",
+				"license_txt",
+				"git",
+				"leftovers"
+			],
+			"properties": {
+				"htaccess": {
+					"type": "object",
+					"required": [
+						"exists",
+						"text",
+						"truncated"
+					],
+					"properties": {
+						"exists": {
+							"type": "boolean"
+						},
+						"text": {
+							"type": [
+								"string",
+								"null"
+							]
+						},
+						"truncated": {
+							"type": "boolean"
+						}
+					}
+				},
+				"robots": {
+					"type": "object",
+					"required": [
+						"exists",
+						"text",
+						"truncated"
+					],
+					"properties": {
+						"exists": {
+							"type": "boolean"
+						},
+						"text": {
+							"type": [
+								"string",
+								"null"
+							]
+						},
+						"truncated": {
+							"type": "boolean"
+						}
+					}
+				},
+				"wp_config": {
+					"type": "object",
+					"properties": {
+						"perms": {
+							"type": [
+								"string",
+								"null"
+							]
+						}
+					}
+				},
+				"uploads": {
+					"type": "object",
+					"properties": {
+						"perms": {
+							"type": [
+								"string",
+								"null"
+							]
+						}
+					}
+				},
+				"readme_html": {
+					"type": "boolean"
+				},
+				"license_txt": {
+					"type": "boolean"
+				},
+				"git": {
+					"type": "boolean"
+				},
+				"leftovers": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
+				}
+			}
+		},
+		"rest": {
+			"type": "object",
+			"required": [
+				"namespaces"
+			],
+			"properties": {
+				"namespaces": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
+				}
+			}
+		},
+		"xmlrpc": {
+			"type": "boolean"
+		},
+		"site_health": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"required": [
+					"test",
+					"status",
+					"label"
+				],
+				"properties": {
+					"test": {
+						"type": "string"
+					},
+					"status": {
+						"type": "string"
+					},
+					"label": {
+						"type": "string"
+					}
+				}
+			}
+		},
+		"consent_managers": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			}
+		},
+		"external_scripts": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"required": [
+					"handle",
+					"host"
+				],
+				"properties": {
+					"handle": {
+						"type": "string"
+					},
+					"host": {
+						"type": "string"
+					}
+				}
+			}
+		}
+	}
+}

@@ -7,6 +7,7 @@
 
 namespace WpAuditReader;
 
+use WpAuditReader\Services\ConfigurationService;
 use WpAuditReader\Services\ContentScanService;
 use WpAuditReader\Services\CoreIntegrityService;
 use WpAuditReader\Services\EnvironmentService;
@@ -39,6 +40,7 @@ final class Abilities {
 			new SuspiciousFilesService(),
 			new ContentScanService(),
 			new UsersAccessService(),
+			new ConfigurationService(),
 		);
 	}
 

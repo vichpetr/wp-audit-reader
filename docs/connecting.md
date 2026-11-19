@@ -9,6 +9,7 @@ The plugin serves its own MCP server at `https://<site>/wp-json/audit-reader/mcp
 | `wp-audit-reader-plugin-integrity` | plugins against WordPress.org checksums, hashes for the rest (batched) |
 | `wp-audit-reader-suspicious-files` | PHP in uploads, double extensions, hidden files, code patterns (batched) |
 | `wp-audit-reader-content-scan` | injected links, embeds and hidden spam in content (batched) |
+| `wp-audit-reader-configuration` | .htaccess and robots.txt (redacted), permissions, exposed leftovers, REST/XML-RPC, Site Health, consent managers |
 | `wp-audit-reader-users-access` | users, roles, last logins, sessions, access risks (no hashes, e-mail only if enabled) |
 
 Every tool is annotated read-only and non-destructive. The adapter's default server (`mcp-adapter-default-server`, with its generic discover and execute tools) is switched off by this plugin.
