@@ -7,4 +7,5 @@ useDefault = true
 description = "Fake secrets used to test the Redactor"
 paths = [
   '''tests/fixtures/secret-corpus\.php''',
+  '''tests/unit/RedactorTest\.php''',
 ]
