@@ -1,0 +1,19 @@
+name: Chyba
+description: Něco nefunguje, jak má
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: Zranitelnosti nehlaste zde, ale soukromě podle SECURITY.md.
+  - type: input
+    id: versions
+    attributes:
+      label: Verze pluginu, WordPressu a PHP
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Postup k reprodukci a očekávané chování
+    validations:
+      required: true
