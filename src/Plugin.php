@@ -39,6 +39,7 @@ final class Plugin {
 		add_action( 'init', array( self::class, 'load_textdomain' ) );
 		Role::hooks();
 		AccessGuard::hooks();
+		OAuth\Module::hooks();
 		add_action( 'update_option_' . Settings::OPTION, array( self::class, 'remember_settings_change' ) );
 		add_action( 'add_option_' . Settings::OPTION, array( self::class, 'remember_settings_change' ) );
 
