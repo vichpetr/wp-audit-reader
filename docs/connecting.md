@@ -4,6 +4,7 @@ The plugin serves its own MCP server at `https://<site>/wp-json/audit-reader/mcp
 
 | Tool | Purpose |
 |------|---------|
+| `wp-audit-reader-self-check` | plugin version, tree hash of its files, role, abilities, settings change (call first; compare `tree_hash` with the release) |
 | `wp-audit-reader-environment` | versions, PHP directives, security constants, pending core updates |
 | `wp-audit-reader-plugins-themes` | inventory of plugins, mu-plugins, drop-ins and themes with WordPress.org status and risk flags (batched) |
 | `wp-audit-reader-core-integrity` | core files against official checksums (batched) |
