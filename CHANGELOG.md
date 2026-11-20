@@ -5,6 +5,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- Optional known-vulnerability lookup for plugins and themes through WPScan (off until an API key is set in the settings or `WPAR_WPSCAN_API_KEY`): only the slug and version are sent, answers are cached for 12 hours and any failure pauses queries for an hour.
 - Optional read-only REST routes (`GET /wp-json/audit-reader/v1/<tool>`), off by default, with the same checks as MCP; other methods answer 405.
 - `cron`, `database` and `debug-log` read-only tools: scheduled events without arguments, database size and bloat by names and sizes, and the redacted tail of `debug.log`.
 - Project skeleton.

@@ -208,4 +208,40 @@ final class PluginsThemesServiceTest extends TestCase {
 		$this->assertSame( array(), $out['findings'] );
 		$this->assertSame( 'n/a', $out['data']['items'][0]['wporg']['status'] );
 	}
+
+	/**
+	 * Known vulnerabilities, none, unknown and not configured.
+	 */
+	public function test_vulnerability_outcomes(): void {
+		$issue = array(
+			'id'       => '1234',
+			'title'    => 'Stored XSS',
+			'fixed_in' => '1.2',
+		);
+		$out   = PluginsThemesService::analyze(
+			array(
+				$this->item( 'bad', array( 'vulnerabilities' => array( $issue ) ), $this->healthy() ),
+				$this->item( 'clean', array( 'vulnerabilities' => array() ), $this->healthy() ),
+				$this->item( 'blind', array( 'vulnerabilities' => false ), $this->healthy() ),
+				$this->item( 'unset', array(), $this->healthy() ),
+				$this->item( 'must', array( 'type' => 'mu-plugin' ) ),
+			),
+			'7.1.5',
+			self::NOW,
+			array(
+				'total_inactive_themes' => 0,
+				'first_page'            => true,
+			)
+		);
+
+		$found = array_column( $out['findings'], 'severity_hint', 'finding_key' );
+		$state = array_column( array_column( $out['data']['items'], 'vulnerabilities' ), 'status' );
+
+		$this->assertSame( 'critical', $found['plugins/vulnerable-bad'] );
+		$this->assertSame( 'info', $found['plugins/vulnerability-source-unavailable'] );
+		$this->assertArrayNotHasKey( 'plugins/vulnerable-clean', $found );
+		$this->assertSame( array( 'known', 'none', 'unknown', 'not_configured', 'n/a' ), $state );
+		$this->assertStringContainsString( 'fixed in 1.2', $out['findings'][0]['evidence'] );
+		$this->assert_matches_schema( array_merge( array( 'total' => 5 ), $out['data'] ), 'data/plugins-themes.schema.json' );
+	}
 }

@@ -10,7 +10,7 @@
 			"type": "array",
 			"items": {
 				"type": "object",
-				"required": [ "type", "slug", "name", "version", "active", "author", "uri", "modified", "update", "auto_update", "wporg" ],
+				"required": [ "type", "slug", "name", "version", "active", "author", "uri", "modified", "update", "auto_update", "vulnerabilities", "wporg" ],
 				"properties": {
 					"type": { "type": "string", "enum": [ "plugin", "mu-plugin", "drop-in", "theme" ] },
 					"slug": { "type": "string" },

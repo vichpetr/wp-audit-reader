@@ -12,7 +12,7 @@ One user with one capability (`audit_reader_read`), one MCP endpoint (`/wp-json/
 |------|---------|
 | `self-check` | plugin version, tree hash of its files, role, abilities (call first) |
 | `environment` | versions, PHP directives, security constants, pending core updates |
-| `plugins-themes` | inventory of plugins, mu-plugins, drop-ins, themes; WordPress.org status |
+| `plugins-themes` | inventory of plugins, mu-plugins, drop-ins, themes; WordPress.org status, known vulnerabilities with a WPScan key |
 | `core-integrity` | core files against official checksums |
 | `plugin-integrity` | plugins against WordPress.org checksums |
 | `suspicious-files` | PHP in uploads, double extensions, code patterns, recent changes |
