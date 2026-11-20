@@ -24,6 +24,9 @@ EXPECTED = {
     'wp-audit-reader-content-scan',
     'wp-audit-reader-users-access',
     'wp-audit-reader-configuration',
+    'wp-audit-reader-cron',
+    'wp-audit-reader-database',
+    'wp-audit-reader-debug-log',
 }
 BATCHED = ('core-integrity', 'suspicious-files', 'content-scan', 'users-access')
 
