@@ -251,6 +251,65 @@ final class SafeFs {
 	}
 
 	/**
+	 * Reads the end of a text file, for logs that grow at the end. Same contract as read_excerpt(): the caller passes
+	 * the text through the Redactor, and the first line of a truncated tail may be partial.
+	 *
+	 * @param string $path      Path relative to the root.
+	 * @param int    $max_bytes Maximum bytes returned.
+	 * @return array{status:string,path:string,text:string,truncated:bool,size:int,modified:int}
+	 */
+	public function read_tail( string $path, int $max_bytes = 65536 ): array {
+		$result   = array(
+			'status'    => self::OK,
+			'path'      => $path,
+			'text'      => '',
+			'truncated' => false,
+			'size'      => 0,
+			'modified'  => 0,
+		);
+		$resolved = $this->resolve( $path );
+
+		if ( self::OK !== $resolved['status'] ) {
+			$result['status'] = $resolved['status'];
+			return $result;
+		}
+		$result['path'] = $resolved['relative'];
+
+		if ( ! is_file( $resolved['real'] ) ) {
+			$result['status'] = self::NOT_FOUND;
+			return $result;
+		}
+		if ( ! is_readable( $resolved['real'] ) ) {
+			$result['status'] = self::UNREADABLE;
+			return $result;
+		}
+
+		$size                = (int) filesize( $resolved['real'] );
+		$result['size']      = $size;
+		$result['modified']  = (int) filemtime( $resolved['real'] );
+		$max_bytes           = max( 1, min( $max_bytes, $this->max_bytes ) );
+		$result['truncated'] = $size > $max_bytes;
+
+		if ( 0 === $size ) {
+			return $result;
+		}
+
+		$handle = fopen( $resolved['real'], 'rb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- read-only, path already confined to the root.
+		if ( false === $handle ) {
+			$result['status'] = self::UNREADABLE;
+			return $result;
+		}
+
+		fseek( $handle, max( 0, $size - $max_bytes ) );
+		$text = fread( $handle, $max_bytes ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- read-only tail.
+		fclose( $handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- closes the read-only handle above.
+
+		$result['text'] = false === $text ? '' : $text;
+
+		return $result;
+	}
+
+	/**
 	 * Lists the files directly inside a directory, without descending.
 	 *
 	 * @param string $dir Directory relative to the root; empty string for the root itself.

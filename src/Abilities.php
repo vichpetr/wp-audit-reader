@@ -10,6 +10,9 @@ namespace WpAuditReader;
 use WpAuditReader\Services\ConfigurationService;
 use WpAuditReader\Services\ContentScanService;
 use WpAuditReader\Services\CoreIntegrityService;
+use WpAuditReader\Services\CronService;
+use WpAuditReader\Services\DatabaseService;
+use WpAuditReader\Services\DebugLogService;
 use WpAuditReader\Services\EnvironmentService;
 use WpAuditReader\Services\PluginIntegrityService;
 use WpAuditReader\Services\PluginsThemesService;
@@ -45,6 +48,9 @@ final class Abilities {
 			new ContentScanService(),
 			new UsersAccessService(),
 			new ConfigurationService(),
+			new CronService(),
+			new DatabaseService(),
+			new DebugLogService(),
 		);
 	}
 

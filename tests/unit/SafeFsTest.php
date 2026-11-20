@@ -352,4 +352,29 @@ final class SafeFsTest extends TestCase {
 
 		new SafeFs( $this->root . '/does-not-exist' );
 	}
+
+	/**
+	 * The tail of a file is returned, flagged as truncated, and nothing outside the root is readable.
+	 */
+	public function test_read_tail(): void {
+		file_put_contents( $this->root . '/wp-content/debug.log', "one\ntwo\nthree\nfour\n" );
+		$fs = new SafeFs( $this->root );
+
+		$all = $fs->read_tail( 'wp-content/debug.log', 1000 );
+		$this->assertSame( SafeFs::OK, $all['status'] );
+		$this->assertSame( "one\ntwo\nthree\nfour\n", $all['text'] );
+		$this->assertFalse( $all['truncated'] );
+		$this->assertSame( 19, $all['size'] );
+
+		$tail = $fs->read_tail( 'wp-content/debug.log', 10 );
+		$this->assertSame( "ree\nfour\n", substr( $tail['text'], -9 ) );
+		$this->assertSame( 10, strlen( $tail['text'] ) );
+		$this->assertTrue( $tail['truncated'] );
+
+		$this->assertSame( SafeFs::NOT_FOUND, $fs->read_tail( 'wp-content/nope.log' )['status'] );
+		$this->assertSame( SafeFs::OUTSIDE_ROOT, $fs->read_tail( '../outside/secret.txt' )['status'] );
+
+		file_put_contents( $this->root . '/wp-content/empty.log', '' );
+		$this->assertSame( '', $fs->read_tail( 'wp-content/empty.log' )['text'] );
+	}
 }

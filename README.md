@@ -6,7 +6,7 @@ Private repository; not published on WordPress.org. Install only from the ZIP of
 
 ## What it does
 
-One user with one capability (`audit_reader_read`), one MCP endpoint (`/wp-json/audit-reader/mcp`), nine read-only tools:
+One user with one capability (`audit_reader_read`), one MCP endpoint (`/wp-json/audit-reader/mcp`), twelve read-only tools:
 
 | Tool | Purpose |
 |------|---------|
@@ -19,6 +19,9 @@ One user with one capability (`audit_reader_read`), one MCP endpoint (`/wp-json/
 | `content-scan` | injected links, embeds, hidden spam in content |
 | `users-access` | users, roles, sessions, access risks |
 | `configuration` | .htaccess, robots.txt, permissions, leftovers, REST, Site Health |
+| `cron` | WP-Cron events: orphaned hooks, very short intervals, overdue events (no arguments) |
+| `database` | table sizes, foreign tables, revisions, transients, autoload size (names and sizes only) |
+| `debug-log` | existence, size and last lines of `debug.log`, redacted |
 
 Every output is a JSON envelope with findings (`finding_key`, `severity_hint`) and passes through one `Redactor`. See [docs/threat-model.md](docs/threat-model.md) and [docs/data-read.md](docs/data-read.md) for what is read and what never is.
 

@@ -1,0 +1,16 @@
+{
+	"$schema": "http://json-schema.org/draft-07/schema#",
+	"title": "debug-log data",
+	"type": "object",
+	"required": [ "exists", "path", "size_bytes", "modified", "lines_truncated", "fatal_errors", "lines" ],
+	"additionalProperties": false,
+	"properties": {
+		"exists": { "type": "boolean" },
+		"path": { "type": [ "string", "null" ] },
+		"size_bytes": { "type": [ "integer", "null" ] },
+		"modified": { "type": [ "string", "null" ] },
+		"lines_truncated": { "type": "boolean" },
+		"fatal_errors": { "type": "integer" },
+		"lines": { "type": "array", "items": { "type": "string" } }
+	}
+}
