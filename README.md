@@ -25,6 +25,10 @@ One user with one capability (`audit_reader_read`), one MCP endpoint (`/wp-json/
 
 Every output is a JSON envelope with findings (`finding_key`, `severity_hint`) and passes through one `Redactor`. See [docs/threat-model.md](docs/threat-model.md) and [docs/data-read.md](docs/data-read.md) for what is read and what never is.
 
+### Optional REST routes
+
+For scripts and CI that do not speak MCP, **Tools → Audit Reader → Also offer the tools as read-only REST routes** adds one `GET /wp-json/audit-reader/v1/<tool>` per tool (off by default). They use the same services, access checks, rate limits, redaction and request log, accept Application Passwords only (not OAuth tokens) and answer every other method with `405`. Query parameters follow each tool's input (`cursor`, `batch`, `limit`, `lines`).
+
 ## Install
 
 1. Install and activate the **MCP Adapter** plugin (a release ZIP from https://github.com/WordPress/mcp-adapter) on WordPress 6.9 or newer.

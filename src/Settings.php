@@ -21,12 +21,13 @@ final class Settings {
 	/**
 	 * Default values.
 	 *
-	 * @return array{enabled:bool,oauth_enabled:bool,ip_allowlist:string[],trusted_proxies:string[],rate_limit:int,extra_patterns:string[],suspicious_words:string[],allowed_domains:string[],show_user_emails:bool}
+	 * @return array{enabled:bool,oauth_enabled:bool,rest_enabled:bool,ip_allowlist:string[],trusted_proxies:string[],rate_limit:int,extra_patterns:string[],suspicious_words:string[],allowed_domains:string[],show_user_emails:bool}
 	 */
 	public static function defaults(): array {
 		return array(
 			'enabled'          => false,
 			'oauth_enabled'    => false,
+			'rest_enabled'     => false,
 			'ip_allowlist'     => array(),
 			'trusted_proxies'  => array(),
 			'rate_limit'       => self::DEFAULT_RATE_LIMIT,
@@ -40,7 +41,7 @@ final class Settings {
 	/**
 	 * Current settings with defaults filled in.
 	 *
-	 * @return array{enabled:bool,oauth_enabled:bool,ip_allowlist:string[],trusted_proxies:string[],rate_limit:int,extra_patterns:string[],suspicious_words:string[],allowed_domains:string[],show_user_emails:bool}
+	 * @return array{enabled:bool,oauth_enabled:bool,rest_enabled:bool,ip_allowlist:string[],trusted_proxies:string[],rate_limit:int,extra_patterns:string[],suspicious_words:string[],allowed_domains:string[],show_user_emails:bool}
 	 */
 	public static function all(): array {
 		$stored = get_option( self::OPTION, array() );
@@ -52,7 +53,7 @@ final class Settings {
 	 * Normalizes untrusted input into a complete, valid settings array.
 	 *
 	 * @param array<string,mixed> $input Raw settings.
-	 * @return array{enabled:bool,oauth_enabled:bool,ip_allowlist:string[],trusted_proxies:string[],rate_limit:int,extra_patterns:string[],suspicious_words:string[],allowed_domains:string[],show_user_emails:bool}
+	 * @return array{enabled:bool,oauth_enabled:bool,rest_enabled:bool,ip_allowlist:string[],trusted_proxies:string[],rate_limit:int,extra_patterns:string[],suspicious_words:string[],allowed_domains:string[],show_user_emails:bool}
 	 */
 	public static function sanitize( array $input ): array {
 		$defaults = self::defaults();
@@ -62,6 +63,7 @@ final class Settings {
 		return array(
 			'enabled'          => ! empty( $input['enabled'] ),
 			'oauth_enabled'    => ! empty( $input['oauth_enabled'] ),
+			'rest_enabled'     => ! empty( $input['rest_enabled'] ),
 			'ip_allowlist'     => array_values(
 				array_filter(
 					self::to_list( $input['ip_allowlist'] ?? array() ),
