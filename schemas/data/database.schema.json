@@ -1,0 +1,56 @@
+{
+	"$schema": "http://json-schema.org/draft-07/schema#",
+	"title": "database data",
+	"type": "object",
+	"required": [ "size_bytes", "table_count", "largest_tables", "tables_outside_prefix", "revisions", "transients", "autoload" ],
+	"additionalProperties": false,
+	"properties": {
+		"size_bytes": { "type": [ "integer", "null" ] },
+		"table_count": { "type": [ "integer", "null" ] },
+		"largest_tables": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"required": [ "name", "bytes", "rows" ],
+				"additionalProperties": false,
+				"properties": {
+					"name": { "type": "string" },
+					"bytes": { "type": "integer" },
+					"rows": { "type": "integer" }
+				}
+			}
+		},
+		"tables_outside_prefix": { "type": "array", "items": { "type": "string" } },
+		"revisions": { "type": [ "integer", "null" ] },
+		"transients": {
+			"type": "object",
+			"required": [ "total", "expired" ],
+			"additionalProperties": false,
+			"properties": {
+				"total": { "type": [ "integer", "null" ] },
+				"expired": { "type": [ "integer", "null" ] }
+			}
+		},
+		"autoload": {
+			"type": "object",
+			"required": [ "count", "bytes", "largest" ],
+			"additionalProperties": false,
+			"properties": {
+				"count": { "type": [ "integer", "null" ] },
+				"bytes": { "type": [ "integer", "null" ] },
+				"largest": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"required": [ "name", "bytes" ],
+						"additionalProperties": false,
+						"properties": {
+							"name": { "type": "string" },
+							"bytes": { "type": "integer" }
+						}
+					}
+				}
+			}
+		}
+	}
+}

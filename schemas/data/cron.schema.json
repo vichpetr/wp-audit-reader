@@ -1,0 +1,32 @@
+{
+	"$schema": "http://json-schema.org/draft-07/schema#",
+	"title": "cron data",
+	"type": "object",
+	"required": [ "cron_disabled", "total_events", "recurring", "overdue", "orphaned", "truncated", "events" ],
+	"additionalProperties": false,
+	"properties": {
+		"cron_disabled": { "type": "boolean" },
+		"total_events": { "type": "integer" },
+		"recurring": { "type": "integer" },
+		"overdue": { "type": "integer" },
+		"orphaned": { "type": "integer" },
+		"truncated": { "type": "boolean" },
+		"events": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"required": [ "hook", "next_run", "overdue_seconds", "schedule", "interval_seconds", "argument_count", "source" ],
+				"additionalProperties": false,
+				"properties": {
+					"hook": { "type": "string" },
+					"next_run": { "type": "string" },
+					"overdue_seconds": { "type": "integer" },
+					"schedule": { "type": "string" },
+					"interval_seconds": { "type": [ "integer", "null" ] },
+					"argument_count": { "type": "integer" },
+					"source": { "type": "string", "enum": [ "core", "registered", "none" ] }
+				}
+			}
+		}
+	}
+}
