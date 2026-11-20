@@ -77,9 +77,11 @@ final class Admin {
 		self::authorize( self::ACTION_SAVE );
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- nonce verified in authorize(); every value is normalized by Settings::sanitize().
-		$raw      = isset( $_POST['wpar'] ) && is_array( $_POST['wpar'] ) ? wp_unslash( $_POST['wpar'] ) : array();
-		$settings = Settings::sanitize( $raw );
-		update_option( Settings::OPTION, $settings );
+		$raw                   = isset( $_POST['wpar'] ) && is_array( $_POST['wpar'] ) ? wp_unslash( $_POST['wpar'] ) : array();
+		$stored                = Settings::all()['wpscan_api_key'];
+		$given                 = isset( $raw['wpscan_api_key'] ) && is_string( $raw['wpscan_api_key'] ) ? trim( $raw['wpscan_api_key'] ) : '';
+		$raw['wpscan_api_key'] = ! empty( $raw['wpscan_clear_key'] ) ? '' : ( '' !== $given ? $given : $stored );
+		update_option( Settings::OPTION, Settings::sanitize( $raw ) );
 
 		self::back( 'saved' );
 	}
@@ -156,6 +158,7 @@ final class Admin {
 					<?php self::field_list( 'ip_allowlist', __( 'Allowed IP addresses or ranges (one per line, empty = any)', 'wp-audit-reader' ), $settings['ip_allowlist'] ); ?>
 					<?php self::field_list( 'suspicious_words', __( 'Extra suspicious words', 'wp-audit-reader' ), $settings['suspicious_words'] ); ?>
 					<?php self::field_list( 'allowed_domains', __( 'Allowed external domains', 'wp-audit-reader' ), $settings['allowed_domains'] ); ?>
+					<?php self::field_vulnerability_key( $settings['wpscan_api_key'] ); ?>
 					<?php self::field_list( 'extra_patterns', __( 'Extra redaction patterns (regular expressions with delimiters)', 'wp-audit-reader' ), $settings['extra_patterns'] ); ?>
 				</table>
 				<?php submit_button(); ?>
@@ -273,6 +276,29 @@ final class Admin {
 		<tr>
 			<th scope="row"><?php echo esc_html( $label ); ?></th>
 			<td><input type="checkbox" name="wpar[<?php echo esc_attr( $key ); ?>]" value="1" <?php checked( $checked ); ?>></td>
+		</tr>
+		<?php
+	}
+
+	/**
+	 * Prints the WPScan key row. The stored key is never sent back to the browser.
+	 *
+	 * @param string $stored Stored key.
+	 */
+	private static function field_vulnerability_key( string $stored ): void {
+		?>
+		<tr>
+			<th scope="row"><label for="wpar-wpscan-key"><?php esc_html_e( 'WPScan API key (known vulnerabilities of plugins and themes; only the plugin slug and version are sent to wpscan.com)', 'wp-audit-reader' ); ?></label></th>
+			<td>
+				<?php if ( Vulnerabilities\Vulnerabilities::key_from_constant() ) : ?>
+					<p><?php esc_html_e( 'The key is set by the WPAR_WPSCAN_API_KEY constant in wp-config.php.', 'wp-audit-reader' ); ?></p>
+				<?php else : ?>
+					<input id="wpar-wpscan-key" type="password" name="wpar[wpscan_api_key]" value="" autocomplete="off" class="regular-text code" placeholder="<?php echo '' === $stored ? '' : esc_attr__( 'A key is stored; leave empty to keep it', 'wp-audit-reader' ); ?>">
+					<?php if ( '' !== $stored ) : ?>
+						<label><input type="checkbox" name="wpar[wpscan_clear_key]" value="1"> <?php esc_html_e( 'Remove the stored key', 'wp-audit-reader' ); ?></label>
+					<?php endif; ?>
+				<?php endif; ?>
+			</td>
 		</tr>
 		<?php
 	}

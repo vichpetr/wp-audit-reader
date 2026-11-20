@@ -9,6 +9,8 @@ namespace WpAuditReader\Services;
 
 use WpAuditReader\Cursor;
 use WpAuditReader\Finding;
+use WpAuditReader\Vulnerabilities\Source;
+use WpAuditReader\Vulnerabilities\Vulnerabilities;
 
 /**
  * Lists everything installed and, for items on WordPress.org, adds last update, installs and compatibility.
@@ -27,12 +29,21 @@ final class PluginsThemesService implements Service {
 	private $directory;
 
 	/**
+	 * Vulnerability source; null means the configured one, if any.
+	 *
+	 * @var Source|null
+	 */
+	private $vulnerabilities;
+
+	/**
 	 * Creates the service.
 	 *
-	 * @param callable|null $directory Directory lookup (type, slug); defaults to the cached WordPress.org API.
+	 * @param callable|null $directory       Directory lookup (type, slug); defaults to the cached WordPress.org API.
+	 * @param Source|null   $vulnerabilities Vulnerability source; defaults to the configured one.
 	 */
-	public function __construct( ?callable $directory = null ) {
-		$this->directory = $directory;
+	public function __construct( ?callable $directory = null, ?Source $vulnerabilities = null ) {
+		$this->directory       = $directory;
+		$this->vulnerabilities = $vulnerabilities;
 	}
 
 	/**
@@ -46,7 +57,7 @@ final class PluginsThemesService implements Service {
 	 * {@inheritDoc}
 	 */
 	public function description(): string {
-		return 'Inventory of plugins, must-use plugins, drop-ins and themes: version, activation, author, last file change, available update, and for WordPress.org items the last update, active installs and tested-up-to version. Findings: not on WordPress.org, closed or removed, not updated for two years, incompatible with the running WordPress, inactive but installed, update pending with auto-updates off, too many themes. Network errors become "cannot verify". Runs a few items per call: call again with next_cursor while truncated is true.';
+		return 'Inventory of plugins, must-use plugins, drop-ins and themes: version, activation, author, last file change, available update, and for WordPress.org items the last update, active installs and tested-up-to version. With a WPScan key set by the administrator, also known vulnerabilities of the installed version (only slug and version are sent). Findings: known vulnerability, not on WordPress.org, closed or removed, not updated for two years, incompatible with the running WordPress, inactive but installed, update pending with auto-updates off, too many themes. Network errors become "cannot verify". Runs a few items per call: call again with next_cursor while truncated is true.';
 	}
 
 	/**
@@ -86,9 +97,12 @@ final class PluginsThemesService implements Service {
 
 		$inventory = $this->inventory();
 		$slice     = array_slice( $inventory, $offset, $limit );
+		$source    = $this->vulnerabilities ?? Vulnerabilities::configured();
 
 		foreach ( $slice as $index => $item ) {
-			$slice[ $index ]['directory'] = in_array( $item['type'], array( 'plugin', 'theme' ), true ) ? $this->lookup( $item['type'], $item['slug'] ) : null;
+			$listed                             = in_array( $item['type'], array( 'plugin', 'theme' ), true );
+			$slice[ $index ]['directory']       = $listed ? $this->lookup( $item['type'], $item['slug'] ) : null;
+			$slice[ $index ]['vulnerabilities'] = $listed && null !== $source ? $source->lookup( $item['type'], $item['slug'], $item['version'] ) : null;
 		}
 
 		$result = self::analyze(
@@ -291,8 +305,9 @@ final class PluginsThemesService implements Service {
 	 * @return array{data:array<string,mixed>,findings:array<int,array<string,string>>}
 	 */
 	public static function analyze( array $items, string $wp_version, int $now, array $context ): array {
-		$findings = array();
-		$rows     = array();
+		$findings   = array();
+		$rows       = array();
+		$vuln_blind = false;
 
 		foreach ( $items as $item ) {
 			$type = (string) $item['type'];
@@ -334,24 +349,57 @@ final class PluginsThemesService implements Service {
 				}
 			}
 
+			$vulnerable = $item['vulnerabilities'] ?? null;
+			$vuln_state = 'n/a';
+			$vuln_items = array();
+			if ( in_array( $type, array( 'plugin', 'theme' ), true ) ) {
+				if ( null === $vulnerable ) {
+					$vuln_state = 'not_configured';
+				} elseif ( false === $vulnerable ) {
+					$vuln_state = 'unknown';
+					$vuln_blind = true;
+				} elseif ( array() === $vulnerable ) {
+					$vuln_state = 'none';
+				} else {
+					$vuln_state = 'known';
+					$vuln_items = array_values( $vulnerable );
+					$fixed      = array_filter( array_column( $vuln_items, 'fixed_in' ) );
+					$findings[] = Finding::make(
+						"$kind/vulnerable-$slug",
+						Finding::CRITICAL,
+						'Known vulnerabilities affect the installed version',
+						count( $vuln_items ) . ' known: ' . implode( ', ', array_column( $vuln_items, 'id' ) ) . ( array() === $fixed ? '; no fix released' : '; fixed in ' . implode( ', ', array_unique( $fixed ) ) ),
+						array( 'id' => $type . ':' . $item['slug'] )
+					);
+				}
+			}
+
 			$rows[] = array(
-				'type'        => $type,
-				'slug'        => (string) $item['slug'],
-				'name'        => (string) $item['name'],
-				'version'     => (string) $item['version'],
-				'active'      => (bool) $item['active'],
-				'author'      => (string) $item['author'],
-				'uri'         => (string) $item['uri'],
-				'modified'    => $item['modified'],
-				'update'      => $item['update'],
-				'auto_update' => (bool) $item['auto_update'],
-				'wporg'       => array(
+				'type'            => $type,
+				'slug'            => (string) $item['slug'],
+				'name'            => (string) $item['name'],
+				'version'         => (string) $item['version'],
+				'active'          => (bool) $item['active'],
+				'author'          => (string) $item['author'],
+				'uri'             => (string) $item['uri'],
+				'modified'        => $item['modified'],
+				'update'          => $item['update'],
+				'auto_update'     => (bool) $item['auto_update'],
+				'vulnerabilities' => array(
+					'status' => $vuln_state,
+					'items'  => $vuln_items,
+				),
+				'wporg'           => array(
 					'status'          => $status,
 					'last_updated'    => is_array( $dir ) ? $dir['last_updated'] : null,
 					'active_installs' => is_array( $dir ) ? $dir['active_installs'] : null,
 					'tested'          => is_array( $dir ) ? $dir['tested'] : null,
 				),
 			);
+		}
+
+		if ( $vuln_blind ) {
+			$findings[] = Finding::make( 'plugins/vulnerability-source-unavailable', Finding::INFO, 'The vulnerability source could not be reached for some items', 'the answer was not available; it is retried later' );
 		}
 
 		if ( ! empty( $context['first_page'] ) && (int) $context['total_inactive_themes'] > 3 ) {

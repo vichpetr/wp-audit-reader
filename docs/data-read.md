@@ -6,7 +6,7 @@ Everything below passes through the `Redactor` before it is returned. "Never" me
 |------|-------|----------|----------------|
 | self-check | plugin files, role, abilities, settings timestamp | version, SHA-256 of each plugin file, tree hash, role state, user count | settings values other than `enabled` |
 | environment | WordPress, PHP and database versions, selected `ini` values, six constants | versions, directives, constants as true/false, update state | contents of `wp-config.php`, any constant value |
-| plugins-themes | installed plugins and themes, update transients, WordPress.org API | name, slug, version, author, URL, modification time, directory data | files |
+| plugins-themes | installed plugins and themes, update transients, WordPress.org API, WPScan API when a key is set | name, slug, version, author, URL, modification time, directory data, known vulnerability id, title and fixed version | files, the WPScan key |
 | core-integrity | core files (hash only), WordPress.org checksums | paths and status (modified, missing, extra) | file contents |
 | plugin-integrity | plugin files (hash only), WordPress.org checksums | paths, status, SHA-256 of PHP files of unverifiable items (max 200 each) | file contents |
 | suspicious-files | `wp-content` and root files (metadata), PHP files line by line for patterns | path, size, time, permissions, flags, line number and pattern name | any line of code |

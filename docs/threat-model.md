@@ -35,6 +35,10 @@ PHP running on a compromised site can bypass or lie to this plugin. Results from
 - The MCP Adapter keeps session records for the connected user.
 - WordPress core allows anonymous listing of authors at `/wp/v2/users`; `users-access` reports it.
 
+## Outbound requests
+
+The plugin contacts WordPress.org for directory data and checksums. With a WPScan API key set (the `WPAR_WPSCAN_API_KEY` constant, or the settings page; the constant wins) it also asks `wpscan.com` about each plugin and theme. Only the slug and installed version are sent, with a fixed user agent that does not carry the site address; no URL of the site, no user and no content leave the server. Answers are cached for 12 hours, a request times out after 5 seconds, and any failure (limit, error, bad answer) pauses all queries for an hour and shows as "cannot verify", never as an error. Without a key nothing is sent. The key is never printed in any output or in the settings form.
+
 ## Switching it off
 
 1. Tools → Audit Reader → Disable access (immediate).
