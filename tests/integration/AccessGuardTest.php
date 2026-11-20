@@ -471,4 +471,37 @@ final class AccessGuardTest extends WP_UnitTestCase {
 
 		$this->assertDenied( ( new AccessGuard() )->check(), AccessGuard::DISABLED, 403 );
 	}
+
+	/**
+	 * Proxy headers are believed only when the connection comes from a trusted proxy, and the client is the first
+	 * address from the right that is not itself a trusted proxy.
+	 */
+	public function test_client_address_behind_a_trusted_proxy(): void {
+		$_SERVER['REMOTE_ADDR']          = '198.51.100.20';
+		$_SERVER['HTTP_X_FORWARDED_FOR'] = '1.2.3.4, 203.0.113.50, 10.0.0.2';
+
+		$this->assertSame( '198.51.100.20', AccessGuard::client_ip(), 'no trusted proxies configured' );
+
+		$this->configure( array( 'trusted_proxies' => array( '10.0.0.0/8' ) ) );
+		$this->assertSame( '198.51.100.20', AccessGuard::client_ip(), 'the connection is not from a trusted proxy' );
+
+		$_SERVER['REMOTE_ADDR'] = '10.0.0.1';
+		$this->assertSame( '203.0.113.50', AccessGuard::client_ip(), 'a forged leftmost address is ignored' );
+
+		$_SERVER['HTTP_X_FORWARDED_FOR'] = '1.2.3.4, not-an-address';
+		$this->assertSame( '10.0.0.1', AccessGuard::client_ip(), 'a malformed chain is not trusted' );
+
+		unset( $_SERVER['HTTP_X_FORWARDED_FOR'] );
+		$this->assertSame( '10.0.0.1', AccessGuard::client_ip() );
+	}
+
+	/**
+	 * An IPv6 client shares one allowance per /64; IPv4 and mapped addresses stay individual.
+	 */
+	public function test_rate_key_groups_ipv6_by_prefix(): void {
+		$this->assertSame( AccessGuard::rate_key( '2001:db8:1:2::1' ), AccessGuard::rate_key( '2001:db8:1:2:ffff:ffff:ffff:ffff' ) );
+		$this->assertNotSame( AccessGuard::rate_key( '2001:db8:1:2::1' ), AccessGuard::rate_key( '2001:db8:1:3::1' ) );
+		$this->assertSame( '203.0.113.9', AccessGuard::rate_key( '203.0.113.9' ) );
+		$this->assertSame( '203.0.113.9', AccessGuard::rate_key( '::ffff:203.0.113.9' ) );
+	}
 }

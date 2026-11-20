@@ -325,6 +325,8 @@ final class OAuthRegistrationTest extends WP_UnitTestCase {
 
 		$this->assertSame( array( 'S256' ), $server['code_challenge_methods_supported'] );
 		$this->assertSame( array( 'none' ), $server['token_endpoint_auth_methods_supported'] );
+		$this->assertSame( array( 'none' ), $server['revocation_endpoint_auth_methods_supported'] );
+		$this->assertTrue( $server['authorization_response_iss_parameter_supported'] );
 		$this->assertSame( array( 'code' ), $server['response_types_supported'] );
 		$this->assertSame( untrailingslashit( home_url() ), $server['issuer'] );
 		$this->assertSame( array( Metadata::issuer() ), Metadata::protected_resource()['authorization_servers'] );
@@ -354,6 +356,12 @@ final class OAuthRegistrationTest extends WP_UnitTestCase {
 
 		$response = Module::challenge( new WP_REST_Response( null, 401 ), $server, $mcp );
 		$this->assertStringContainsString( 'resource_metadata="' . Metadata::resource_metadata_url() . '"', $response->get_headers()['WWW-Authenticate'] );
+
+		$this->assertStringNotContainsString( 'invalid_token', $response->get_headers()['WWW-Authenticate'], 'no token was presented' );
+
+		$presented = new WP_REST_Request( 'POST', '/audit-reader/mcp' );
+		$presented->set_header( 'Authorization', 'Bearer wpar_at_expired' );
+		$this->assertStringContainsString( 'error="invalid_token"', Module::challenge( new WP_REST_Response( null, 401 ), $server, $presented )->get_headers()['WWW-Authenticate'] );
 
 		$this->assertArrayNotHasKey( 'WWW-Authenticate', Module::challenge( new WP_REST_Response( null, 401 ), $server, $other )->get_headers() );
 		$this->assertArrayNotHasKey( 'WWW-Authenticate', Module::challenge( new WP_REST_Response( null, 200 ), $server, $mcp )->get_headers() );

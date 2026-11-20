@@ -87,16 +87,18 @@ final class Metadata {
 	 */
 	public static function authorization_server(): array {
 		return array(
-			'issuer'                                => self::issuer(),
-			'authorization_endpoint'                => self::authorization_endpoint(),
-			'token_endpoint'                        => self::token_endpoint(),
-			'registration_endpoint'                 => self::registration_endpoint(),
-			'revocation_endpoint'                   => self::revocation_endpoint(),
-			'scopes_supported'                      => array( Policy::SCOPE ),
-			'response_types_supported'              => array( 'code' ),
-			'grant_types_supported'                 => array( 'authorization_code', 'refresh_token' ),
-			'code_challenge_methods_supported'      => array( 'S256' ),
-			'token_endpoint_auth_methods_supported' => array( 'none' ),
+			'issuer'                                     => self::issuer(),
+			'authorization_endpoint'                     => self::authorization_endpoint(),
+			'token_endpoint'                             => self::token_endpoint(),
+			'registration_endpoint'                      => self::registration_endpoint(),
+			'revocation_endpoint'                        => self::revocation_endpoint(),
+			'scopes_supported'                           => array( Policy::SCOPE ),
+			'response_types_supported'                   => array( 'code' ),
+			'grant_types_supported'                      => array( 'authorization_code', 'refresh_token' ),
+			'code_challenge_methods_supported'           => array( 'S256' ),
+			'token_endpoint_auth_methods_supported'      => array( 'none' ),
+			'revocation_endpoint_auth_methods_supported' => array( 'none' ),
+			'authorization_response_iss_parameter_supported' => true,
 		);
 	}
 

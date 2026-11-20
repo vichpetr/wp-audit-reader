@@ -67,7 +67,7 @@ final class Gate {
 			return $this->error( 'access_denied', 403, 'This address is not allowed.' );
 		}
 
-		if ( ! $this->limiter->allow( $bucket . ':' . $ip, $limit, $window ) ) {
+		if ( ! $this->limiter->allow( $bucket . ':' . AccessGuard::rate_key( $ip ), $limit, $window ) ) {
 			return $this->error( 'temporarily_unavailable', 429, 'Too many requests.' );
 		}
 

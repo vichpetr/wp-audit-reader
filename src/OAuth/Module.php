@@ -207,7 +207,8 @@ final class Module {
 
 		if ( $response instanceof \WP_HTTP_Response && $request instanceof \WP_REST_Request && 401 === $response->get_status()
 			&& '/' . Abilities::REST_NAMESPACE . '/' . Abilities::REST_ROUTE === $request->get_route() && Settings::all()['oauth_enabled'] ) {
-			$response->header( 'WWW-Authenticate', 'Bearer resource_metadata="' . Metadata::resource_metadata_url() . '"' );
+			$presented = 0 === stripos( (string) $request->get_header( 'authorization' ), 'bearer ' );
+			$response->header( 'WWW-Authenticate', 'Bearer ' . ( $presented ? 'error="invalid_token", ' : '' ) . 'resource_metadata="' . Metadata::resource_metadata_url() . '"' );
 		}
 
 		return $response;

@@ -16,7 +16,10 @@ final class TokenStore {
 	public const ACCESS  = 'access';
 	public const REFRESH = 'refresh';
 
-	private const PREFIX = 'wpar_tok_';
+	public const MAX_GRANT_TTL = 7776000;
+
+	private const PREFIX         = 'wpar_tok_';
+	private const REVOKED_PREFIX = 'wpar_rev_';
 
 	private const PLAINTEXT_PREFIX = array(
 		self::ACCESS  => 'wpar_at_',
@@ -47,8 +50,9 @@ final class TokenStore {
 	 * @param string $client_id Registered client.
 	 * @param string $grant_id  Identifier shared by every token of one authorization.
 	 * @param int    $ttl       Lifetime in seconds.
+	 * @param int    $origin    When the authorization was first granted; defaults to now.
 	 */
-	public function issue( string $type, int $user_id, string $client_id, string $grant_id, int $ttl ): string {
+	public function issue( string $type, int $user_id, string $client_id, string $grant_id, int $ttl, int $origin = 0 ): string {
 		$plain = self::PLAINTEXT_PREFIX[ $type ] . rtrim( strtr( base64_encode( random_bytes( 32 ) ), '+/', '-_' ), '=' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- URL-safe random token, not obfuscation.
 		$now   = (int) call_user_func( $this->clock );
 
@@ -61,6 +65,7 @@ final class TokenStore {
 				'grant_id'  => $grant_id,
 				'created'   => $now,
 				'expires'   => $now + $ttl,
+				'origin'    => $origin > 0 ? $origin : $now,
 			),
 			'',
 			false
@@ -74,12 +79,12 @@ final class TokenStore {
 	 *
 	 * @param string $plain Presented token.
 	 * @param string $type  Expected type.
-	 * @return array{type:string,user_id:int,client_id:string,grant_id:string,created:int,expires:int,used:bool}|null
+	 * @return array{type:string,user_id:int,client_id:string,grant_id:string,created:int,expires:int,used:bool,origin:int}|null
 	 */
 	public function find( string $plain, string $type ): ?array {
 		$record = $this->record( $plain );
 
-		if ( null === $record || $record['type'] !== $type || $record['used'] ) {
+		if ( null === $record || $record['type'] !== $type || $record['used'] || $this->is_revoked( $record['grant_id'] ) ) {
 			return null;
 		}
 
@@ -90,7 +95,7 @@ final class TokenStore {
 	 * Looks a token up regardless of expiry; used to detect reuse of a rotated refresh token.
 	 *
 	 * @param string $plain Presented token.
-	 * @return array{type:string,user_id:int,client_id:string,grant_id:string,created:int,expires:int,used:bool}|null
+	 * @return array{type:string,user_id:int,client_id:string,grant_id:string,created:int,expires:int,used:bool,origin:int}|null
 	 */
 	public function record( string $plain ): ?array {
 		$type = self::type_of( $plain );
@@ -113,6 +118,7 @@ final class TokenStore {
 			'created'   => (int) $value['created'],
 			'expires'   => (int) $value['expires'],
 			'used'      => ! empty( $value['used'] ),
+			'origin'    => (int) ( $value['origin'] ?? $value['created'] ),
 		);
 	}
 
@@ -159,11 +165,27 @@ final class TokenStore {
 	 * @param string $grant_id Grant identifier.
 	 */
 	public function revoke_grant( string $grant_id ): int {
+		$now = (int) call_user_func( $this->clock );
+
+		update_option( self::REVOKED_PREFIX . hash( 'sha256', $grant_id ), $now + self::MAX_GRANT_TTL, false );
+
 		return $this->revoke_where(
 			static function ( array $token ) use ( $grant_id ): bool {
 				return $token['grant_id'] === $grant_id;
 			}
 		);
+	}
+
+	/**
+	 * Whether an authorization was revoked. The marker outlives every token the grant could still hold, so a refresh
+	 * that was in flight while the revocation ran cannot leave a working token behind.
+	 *
+	 * @param string $grant_id Grant identifier.
+	 */
+	private function is_revoked( string $grant_id ): bool {
+		$until = get_option( self::REVOKED_PREFIX . hash( 'sha256', $grant_id ), 0 );
+
+		return (int) $until > (int) call_user_func( $this->clock );
 	}
 
 	/**
@@ -194,7 +216,18 @@ final class TokenStore {
 	 * Removes expired tokens.
 	 */
 	public function purge_expired(): int {
+		global $wpdb;
+
 		$now = (int) call_user_func( $this->clock );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- revocation markers are enumerated by their option name prefix.
+		$markers = $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( self::REVOKED_PREFIX ) . '%' ) );
+
+		foreach ( (array) $markers as $name ) {
+			if ( (int) get_option( (string) $name, 0 ) <= $now ) {
+				delete_option( (string) $name );
+			}
+		}
 
 		return $this->revoke_where(
 			static function ( array $token ) use ( $now ): bool {
@@ -263,7 +296,7 @@ final class TokenStore {
 	/**
 	 * Every stored token keyed by option name.
 	 *
-	 * @return array<string,array{type:string,user_id:int,client_id:string,grant_id:string,created:int,expires:int,used:bool}>
+	 * @return array<string,array{type:string,user_id:int,client_id:string,grant_id:string,created:int,expires:int,used:bool,origin:int}>
 	 */
 	private function all(): array {
 		global $wpdb;
@@ -283,6 +316,7 @@ final class TokenStore {
 					'created'   => (int) $value['created'],
 					'expires'   => (int) $value['expires'],
 					'used'      => ! empty( $value['used'] ),
+					'origin'    => (int) ( $value['origin'] ?? $value['created'] ),
 				);
 			}
 		}

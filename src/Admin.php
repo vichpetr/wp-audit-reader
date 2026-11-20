@@ -151,6 +151,7 @@ final class Admin {
 						<th scope="row"><label for="wpar-rate"><?php esc_html_e( 'Requests per minute', 'wp-audit-reader' ); ?></label></th>
 						<td><input id="wpar-rate" type="number" min="<?php echo (int) Settings::MIN_RATE_LIMIT; ?>" max="<?php echo (int) Settings::MAX_RATE_LIMIT; ?>" name="wpar[rate_limit]" value="<?php echo (int) $settings['rate_limit']; ?>"></td>
 					</tr>
+					<?php self::field_list( 'trusted_proxies', __( 'Trusted proxies (addresses or ranges of reverse proxies whose X-Forwarded-For header may be believed; empty = none)', 'wp-audit-reader' ), $settings['trusted_proxies'] ); ?>
 					<?php self::field_list( 'ip_allowlist', __( 'Allowed IP addresses or ranges (one per line, empty = any)', 'wp-audit-reader' ), $settings['ip_allowlist'] ); ?>
 					<?php self::field_list( 'suspicious_words', __( 'Extra suspicious words', 'wp-audit-reader' ), $settings['suspicious_words'] ); ?>
 					<?php self::field_list( 'allowed_domains', __( 'Allowed external domains', 'wp-audit-reader' ), $settings['allowed_domains'] ); ?>

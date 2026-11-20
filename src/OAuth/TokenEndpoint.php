@@ -56,15 +56,14 @@ final class TokenEndpoint {
 			return Gate::to_response( $this->error( 'invalid_client', 401 ) );
 		}
 
-		switch ( $params['grant_type'] ?? null ) {
-			case 'authorization_code':
-				$result = $this->from_code( $params, $client['client_id'] );
-				break;
-			case 'refresh_token':
-				$result = $this->from_refresh_token( $params, $client['client_id'] );
-				break;
-			default:
-				return Gate::to_response( $this->error( 'unsupported_grant_type', 400 ) );
+		$grant_type = $params['grant_type'] ?? null;
+
+		if ( 'authorization_code' === $grant_type ) {
+			$result = $this->from_code( $params, $client['client_id'] );
+		} elseif ( 'refresh_token' === $grant_type ) {
+			$result = $this->from_refresh_token( $params, $client['client_id'] );
+		} else {
+			return Gate::to_response( $this->error( 'unsupported_grant_type', 400 ) );
 		}
 
 		if ( is_wp_error( $result ) ) {
@@ -120,17 +119,27 @@ final class TokenEndpoint {
 	 * @return array{access_token:string,refresh_token:string}|\WP_Error
 	 */
 	private function from_code( array $params, string $client_id ) {
-		$grant = ( new AuthCodes() )->redeem( $params['code'] ?? null );
+		$codes = new AuthCodes();
+		$grant = $codes->redeem( $params['code'] ?? null );
 
-		if ( null === $grant
-			|| $grant['client_id'] !== $client_id
+		if ( null === $grant ) {
+			$replayed = $codes->replayed_grant( $params['code'] ?? null, $client_id );
+
+			if ( null !== $replayed ) {
+				$this->tokens->revoke_grant( $replayed );
+			}
+
+			return $this->error( 'invalid_grant', 400 );
+		}
+
+		if ( $grant['client_id'] !== $client_id
 			|| ! isset( $params['redirect_uri'] ) || $grant['redirect_uri'] !== $params['redirect_uri']
 			|| ! Pkce::verify( $params['code_verifier'] ?? null, $grant['code_challenge'] )
 			|| ! $this->is_audit_reader( $grant['user_id'] ) ) {
 			return $this->error( 'invalid_grant', 400 );
 		}
 
-		return $this->issue( $grant['user_id'], $client_id, $grant['grant_id'] );
+		return $this->issue( $grant['user_id'], $client_id, $grant['grant_id'], time() );
 	}
 
 	/**
@@ -168,7 +177,7 @@ final class TokenEndpoint {
 			return $this->error( 'invalid_grant', 400 );
 		}
 
-		return $this->issue( $record['user_id'], $client_id, $record['grant_id'] );
+		return $this->issue( $record['user_id'], $client_id, $record['grant_id'], $record['origin'] );
 	}
 
 	/**
@@ -177,12 +186,21 @@ final class TokenEndpoint {
 	 * @param int    $user_id   Account.
 	 * @param string $client_id Client.
 	 * @param string $grant_id  Authorization.
-	 * @return array{access_token:string,refresh_token:string}
+	 * @param int    $origin    When the authorization was first granted.
+	 * @return array{access_token:string,refresh_token:string}|\WP_Error
 	 */
-	private function issue( int $user_id, string $client_id, string $grant_id ): array {
+	private function issue( int $user_id, string $client_id, string $grant_id, int $origin ) {
+		$remaining = $origin + TokenStore::MAX_GRANT_TTL - time();
+
+		if ( $remaining <= 0 ) {
+			$this->tokens->revoke_grant( $grant_id );
+
+			return $this->error( 'invalid_grant', 400 );
+		}
+
 		return array(
-			'access_token'  => $this->tokens->issue( TokenStore::ACCESS, $user_id, $client_id, $grant_id, self::ACCESS_TTL ),
-			'refresh_token' => $this->tokens->issue( TokenStore::REFRESH, $user_id, $client_id, $grant_id, self::REFRESH_TTL ),
+			'access_token'  => $this->tokens->issue( TokenStore::ACCESS, $user_id, $client_id, $grant_id, min( self::ACCESS_TTL, $remaining ), $origin ),
+			'refresh_token' => $this->tokens->issue( TokenStore::REFRESH, $user_id, $client_id, $grant_id, min( self::REFRESH_TTL, $remaining ), $origin ),
 		);
 	}
 
