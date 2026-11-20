@@ -40,6 +40,7 @@ final class Plugin {
 		Role::hooks();
 		AccessGuard::hooks();
 		OAuth\Module::hooks();
+		RestRoutes::hooks();
 		add_action( 'update_option_' . Settings::OPTION, array( self::class, 'remember_settings_change' ) );
 		add_action( 'add_option_' . Settings::OPTION, array( self::class, 'remember_settings_change' ) );
 

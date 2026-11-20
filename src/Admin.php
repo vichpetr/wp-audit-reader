@@ -145,6 +145,7 @@ final class Admin {
 				<?php wp_nonce_field( self::ACTION_SAVE ); ?>
 				<table class="form-table" role="presentation">
 					<?php self::field_checkbox( 'enabled', __( 'Allow access', 'wp-audit-reader' ), (bool) $settings['enabled'] ); ?>
+					<?php self::field_checkbox( 'rest_enabled', __( 'Also offer the tools as read-only REST routes (GET /wp-json/audit-reader/v1/&lt;tool&gt;, Application Password only)', 'wp-audit-reader' ), (bool) $settings['rest_enabled'] ); ?>
 					<?php self::field_checkbox( 'oauth_enabled', __( 'Allow AI connectors to sign in with OAuth (for example ChatGPT)', 'wp-audit-reader' ), (bool) $settings['oauth_enabled'] ); ?>
 						<?php self::field_checkbox( 'show_user_emails', __( 'Show user e-mail addresses in the users audit', 'wp-audit-reader' ), (bool) $settings['show_user_emails'] ); ?>
 					<tr>

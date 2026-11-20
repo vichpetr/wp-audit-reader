@@ -5,6 +5,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- Optional read-only REST routes (`GET /wp-json/audit-reader/v1/<tool>`), off by default, with the same checks as MCP; other methods answer 405.
 - `cron`, `database` and `debug-log` read-only tools: scheduled events without arguments, database size and bloat by names and sizes, and the redacted tail of `debug.log`.
 - Project skeleton.
 - Seven read-only audit abilities, a dedicated MCP server, administration page with kill switch and request log.
