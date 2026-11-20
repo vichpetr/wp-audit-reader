@@ -235,6 +235,15 @@ final class TokenStore {
 	}
 
 	/**
+	 * Clients that hold at least one live token.
+	 *
+	 * @return string[]
+	 */
+	public function client_ids(): array {
+		return array_values( array_unique( array_column( $this->grants(), 'client_id' ) ) );
+	}
+
+	/**
 	 * Removes the stored tokens matching a predicate.
 	 *
 	 * @param callable $matches Receives a token record, returns true to remove it.

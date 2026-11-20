@@ -32,7 +32,7 @@ final class Policy {
 	 * @param mixed $uri Candidate URI.
 	 */
 	public static function valid_redirect_uri( $uri ): bool {
-		if ( ! is_string( $uri ) || '' === $uri || strlen( $uri ) > self::MAX_URI_LENGTH || 1 === preg_match( '/[\x00-\x20\x7f\\\\]/', $uri ) ) {
+		if ( ! is_string( $uri ) || '' === $uri || strlen( $uri ) > self::MAX_URI_LENGTH || 1 === preg_match( '/[\x00-\x20\x7f\\\\]/', $uri ) || false !== strpbrk( $uri, '?#' ) ) {
 			return false;
 		}
 

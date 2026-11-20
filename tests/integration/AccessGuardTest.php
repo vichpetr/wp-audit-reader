@@ -321,9 +321,96 @@ final class AccessGuardTest extends WP_UnitTestCase {
 		$user_id = self::factory()->user->create( array( 'role' => Role::NAME ) );
 		$token   = ( new TokenStore() )->issue( TokenStore::ACCESS, $user_id, 'client', 'grant', 3600 );
 
-		foreach ( array( '/wp-json/wp/v2/users/me', '/wp-json/audit-reader/other', '/wp-json/audit-reader/mcp-evil', '/wp-admin/', '/' ) as $uri ) {
+		foreach ( array( '/wp-json/wp/v2/users/me', '/wp-json/audit-reader/other', '/wp-json/audit-reader/mcp-evil', '/wp-admin/', '/', '/blog/wp-json/audit-reader/mcp', '/x/index.php/wp-json/audit-reader/mcp' ) as $uri ) {
 			$this->assertFalse( $this->bearer( $token, $uri ), $uri );
 		}
+	}
+
+	/**
+	 * The rest_route query selects the endpoint only on the site entry point, never on another script.
+	 */
+	public function test_rest_route_query_counts_only_on_the_entry_point(): void {
+		$this->enable_oauth();
+		$user_id = self::factory()->user->create( array( 'role' => Role::NAME ) );
+		$token   = ( new TokenStore() )->issue( TokenStore::ACCESS, $user_id, 'client', 'grant', 3600 );
+
+		$_GET['rest_route'] = '/audit-reader/mcp';
+
+		try {
+			foreach ( array( '/wp-admin/admin-ajax.php', '/wp-admin/admin-post.php', '/some-page/', '/wp-login.php' ) as $uri ) {
+				$this->assertFalse( $this->bearer( $token, $uri ), $uri );
+			}
+			foreach ( array( '/', '/index.php' ) as $uri ) {
+				$this->assertSame( $user_id, $this->bearer( $token, $uri ), $uri );
+			}
+		} finally {
+			unset( $_GET['rest_route'] );
+		}
+	}
+
+	/**
+	 * The pretty address is accepted with and without index.php.
+	 */
+	public function test_pretty_endpoint_variants_are_accepted(): void {
+		$this->enable_oauth();
+		$user_id = self::factory()->user->create( array( 'role' => Role::NAME ) );
+		$token   = ( new TokenStore() )->issue( TokenStore::ACCESS, $user_id, 'client', 'grant', 3600 );
+
+		foreach ( array( '/wp-json/audit-reader/mcp', '/wp-json/audit-reader/mcp/', '/index.php/wp-json/audit-reader/mcp' ) as $uri ) {
+			$this->assertSame( $user_id, $this->bearer( $token, $uri ), $uri );
+		}
+	}
+
+	/**
+	 * The IP allowlist is applied before the token is looked up.
+	 */
+	public function test_token_from_a_disallowed_address_is_ignored(): void {
+		$this->configure(
+			array(
+				'enabled'       => true,
+				'oauth_enabled' => true,
+				'ip_allowlist'  => array( '203.0.113.7' ),
+			)
+		);
+		$user_id = self::factory()->user->create( array( 'role' => Role::NAME ) );
+		$token   = ( new TokenStore() )->issue( TokenStore::ACCESS, $user_id, 'client', 'grant', 3600 );
+
+		$_SERVER['REMOTE_ADDR'] = '198.51.100.9';
+		$this->assertFalse( $this->bearer( $token ) );
+
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.7';
+		$this->assertSame( $user_id, $this->bearer( $token ) );
+	}
+
+	/**
+	 * A user who is no longer an audit reader is not authenticated by a token issued earlier.
+	 */
+	public function test_token_of_a_user_who_lost_the_role_is_ignored(): void {
+		$this->enable_oauth();
+		$user_id = self::factory()->user->create( array( 'role' => Role::NAME ) );
+		$token   = ( new TokenStore() )->issue( TokenStore::ACCESS, $user_id, 'client', 'grant', 3600 );
+
+		wp_update_user(
+			array(
+				'ID'   => $user_id,
+				'role' => 'editor',
+			)
+		);
+
+		$this->assertFalse( $this->bearer( $token ) );
+	}
+
+	/**
+	 * Changing a user's role revokes their tokens.
+	 */
+	public function test_role_change_revokes_tokens(): void {
+		$this->enable_oauth();
+		$user_id = self::factory()->user->create( array( 'role' => Role::NAME ) );
+		$token   = ( new TokenStore() )->issue( TokenStore::ACCESS, $user_id, 'client', 'grant', 3600 );
+
+		( new \WP_User( $user_id ) )->set_role( 'editor' );
+
+		$this->assertNull( ( new TokenStore() )->find( $token, TokenStore::ACCESS ) );
 	}
 
 	/**
@@ -360,16 +447,14 @@ final class AccessGuardTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The capability is still required: a token of an ordinary user reads nothing.
+	 * A token of a user who is not an audit reader authenticates nobody.
 	 */
-	public function test_token_of_user_without_capability_is_forbidden(): void {
+	public function test_token_of_user_without_the_role_is_ignored(): void {
 		$this->enable_oauth();
 		$user_id = self::factory()->user->create( array( 'role' => 'subscriber' ) );
 		$token   = ( new TokenStore() )->issue( TokenStore::ACCESS, $user_id, 'client', 'grant', 3600 );
 
-		$this->assertSame( $user_id, $this->bearer( $token ) );
-		wp_set_current_user( $user_id );
-		$this->assertDenied( ( new AccessGuard() )->check(), AccessGuard::FORBIDDEN, 403 );
+		$this->assertFalse( $this->bearer( $token ) );
 	}
 
 	/**

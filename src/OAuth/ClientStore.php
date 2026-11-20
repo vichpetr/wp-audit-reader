@@ -12,6 +12,8 @@ namespace WpAuditReader\OAuth;
  */
 final class ClientStore {
 
+	public const IDLE_TTL = DAY_IN_SECONDS;
+
 	private const PREFIX = 'wpar_cli_';
 
 	/**
@@ -32,7 +34,11 @@ final class ClientStore {
 		}
 
 		if ( count( $this->all() ) >= Policy::MAX_CLIENTS ) {
-			return null;
+			$this->purge_idle( ( new TokenStore() )->client_ids() );
+
+			if ( count( $this->all() ) >= Policy::MAX_CLIENTS ) {
+				return null;
+			}
 		}
 
 		$client = array(
@@ -72,6 +78,21 @@ final class ClientStore {
 	public function delete( string $client_id ): void {
 		if ( null !== $this->get( $client_id ) ) {
 			delete_option( self::PREFIX . $client_id );
+		}
+	}
+
+	/**
+	 * Removes clients older than IDLE_TTL that hold no live token.
+	 *
+	 * @param string[] $active Identifiers of clients that hold a live token.
+	 */
+	public function purge_idle( array $active ): void {
+		$limit = time() - self::IDLE_TTL;
+
+		foreach ( $this->all() as $client ) {
+			if ( (int) $client['created'] < $limit && ! in_array( $client['client_id'], $active, true ) ) {
+				delete_option( self::PREFIX . $client['client_id'] );
+			}
 		}
 	}
 

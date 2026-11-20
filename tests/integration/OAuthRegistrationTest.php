@@ -84,6 +84,9 @@ final class OAuthRegistrationTest extends WP_UnitTestCase {
 			'userinfo'           => array( 'https://chatgpt.com@evil.example/cb', false ),
 			'userinfo on known'  => array( 'https://user:pw@chatgpt.com/cb', false ),
 			'fragment'           => array( 'https://chatgpt.com/cb#x', false ),
+			'empty fragment'     => array( 'https://chatgpt.com/cb#', false ),
+			'empty query'        => array( 'https://chatgpt.com/cb?', false ),
+			'query'              => array( 'https://chatgpt.com/cb?x=1', false ),
 			'odd port'           => array( 'https://chatgpt.com:8443/cb', false ),
 			'no path'            => array( 'https://chatgpt.com', false ),
 			'backslash'          => array( 'https://chatgpt.com\\@evil.example/cb', false ),
@@ -226,6 +229,46 @@ final class OAuthRegistrationTest extends WP_UnitTestCase {
 			)
 		);
 		$this->assertSame( 503, $response->get_status() );
+	}
+
+	/**
+	 * Clients that never obtained a token free their place after a day; a client with a live token keeps it.
+	 */
+	public function test_idle_clients_are_purged_when_the_cap_is_reached(): void {
+		$store   = new ClientStore();
+		$user_id = self::factory()->user->create();
+		$kept    = null;
+
+		for ( $i = 0; $i < Policy::MAX_CLIENTS; $i++ ) {
+			$client = $store->register( 'c' . $i, array( self::CHATGPT ) );
+			$option = 'wpar_cli_' . $client['client_id'];
+			$record = get_option( $option );
+
+			$record['created'] = time() - ClientStore::IDLE_TTL - 10;
+			update_option( $option, $record );
+
+			if ( 0 === $i ) {
+				$kept = $client['client_id'];
+				( new \WpAuditReader\OAuth\TokenStore() )->issue( 'access', $user_id, $kept, 'grant', 3600 );
+			}
+		}
+
+		$this->assertNotNull( $store->register( 'fresh', array( self::CHATGPT ) ) );
+		$this->assertNotNull( $store->get( $kept ) );
+		$this->assertSame( 2, $store->count() );
+	}
+
+	/**
+	 * A client registered a moment ago is not purged to make room.
+	 */
+	public function test_recent_clients_are_not_purged(): void {
+		$store = new ClientStore();
+		for ( $i = 0; $i < Policy::MAX_CLIENTS; $i++ ) {
+			$store->register( 'c' . $i, array( self::CHATGPT ) );
+		}
+
+		$this->assertNull( $store->register( 'late', array( self::CHATGPT ) ) );
+		$this->assertSame( Policy::MAX_CLIENTS, $store->count() );
 	}
 
 	/**
