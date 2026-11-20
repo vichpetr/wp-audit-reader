@@ -26,6 +26,9 @@ final class Module {
 		Consent::hooks();
 		add_action( 'update_option_' . Settings::OPTION, array( self::class, 'revoke_when_switched_off' ), 10, 2 );
 		add_action( 'delete_user', array( self::class, 'revoke_for_user' ) );
+		add_action( 'set_user_role', array( self::class, 'revoke_for_user' ) );
+		add_action( 'add_user_role', array( self::class, 'revoke_for_user' ) );
+		add_action( 'remove_user_role', array( self::class, 'revoke_for_user' ) );
 		add_action( 'rest_api_init', array( self::class, 'register_routes' ) );
 		add_filter( 'rest_post_dispatch', array( self::class, 'challenge' ), 10, 3 );
 	}

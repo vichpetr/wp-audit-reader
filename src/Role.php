@@ -139,7 +139,7 @@ final class Role {
 	 *
 	 * @param \WP_User $user User.
 	 */
-	private static function has_role( \WP_User $user ): bool {
+	public static function has_role( \WP_User $user ): bool {
 		return in_array( self::NAME, (array) $user->roles, true );
 	}
 }

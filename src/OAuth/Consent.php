@@ -233,7 +233,7 @@ final class Consent {
 	private static function headers(): void {
 		nocache_headers();
 		header( 'X-Frame-Options: DENY' );
-		header( "Content-Security-Policy: frame-ancestors 'none'; form-action 'self'" );
+		header( "Content-Security-Policy: frame-ancestors 'none'" );
 		header( 'Referrer-Policy: no-referrer' );
 		header( 'Content-Type: text/html; charset=utf-8' );
 	}

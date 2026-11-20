@@ -220,6 +220,7 @@ final class TokenEndpoint {
 		set_transient( 'wpar_oauth_purged', 1, HOUR_IN_SECONDS );
 		$this->tokens->purge_expired();
 		( new AuthCodes() )->purge_expired();
+		( new ClientStore() )->purge_idle( $this->tokens->client_ids() );
 	}
 
 	/**

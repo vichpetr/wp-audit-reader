@@ -94,37 +94,47 @@ final class AccessGuard {
 	 * @return int|false
 	 */
 	public static function authenticate_bearer( $user_id ) {
-		if ( $user_id || ! Settings::all()['oauth_enabled'] || ! self::is_audit_request() ) {
+		$settings = Settings::all();
+
+		if ( $user_id || ! $settings['oauth_enabled'] || ! $settings['enabled'] || ! self::is_audit_request() ) {
 			return $user_id;
 		}
 
 		$token = self::bearer_token();
 
-		if ( null === $token ) {
+		if ( null === $token || ( array() !== $settings['ip_allowlist'] && ! IpMatcher::matches( self::client_ip(), $settings['ip_allowlist'] ) ) ) {
 			return $user_id;
 		}
 
 		$record = ( new OAuth\TokenStore() )->find( $token, OAuth\TokenStore::ACCESS );
+		$user   = null === $record ? false : get_userdata( $record['user_id'] );
 
-		if ( null === $record || ! get_userdata( $record['user_id'] ) ) {
+		if ( ! $user instanceof \WP_User || ! Role::has_role( $user ) ) {
 			return $user_id;
 		}
 
-		self::$oauth_user = $record['user_id'];
+		self::$oauth_user = $user->ID;
 
-		return $record['user_id'];
+		return $user->ID;
 	}
 
 	/**
-	 * Whether the request targets the MCP endpoint of this plugin.
+	 * Whether the request is addressed to the MCP route of this plugin: the pretty REST URL, or the rest_route
+	 * query on the site entry point. A look-alike path, or rest_route on any other script, does not count.
 	 */
 	private static function is_audit_request(): bool {
 		$route = '/' . Abilities::REST_NAMESPACE . '/mcp';
 		$uri   = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
-		$path  = (string) wp_parse_url( $uri, PHP_URL_PATH );
+		$path  = rtrim( (string) wp_parse_url( $uri, PHP_URL_PATH ), '/' );
+		$base  = rtrim( (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH ), '/' );
+
+		if ( in_array( $path, array( $base . '/' . rest_get_url_prefix() . $route, $base . '/index.php/' . rest_get_url_prefix() . $route ), true ) ) {
+			return true;
+		}
+
 		$query = isset( $_GET['rest_route'] ) ? sanitize_text_field( wp_unslash( $_GET['rest_route'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- route detection only.
 
-		return rtrim( $query, '/' ) === $route || substr( rtrim( $path, '/' ), -strlen( '/' . rest_get_url_prefix() . $route ) ) === '/' . rest_get_url_prefix() . $route;
+		return rtrim( $query, '/' ) === $route && in_array( $path, array( $base, $base . '/index.php' ), true );
 	}
 
 	/**
