@@ -195,7 +195,7 @@ final class AccessGuard {
 			return $this->error( self::IP_FORBIDDEN, 403, __( 'This address is not allowed.', 'wp-audit-reader' ) );
 		}
 
-		if ( $count_rate_limit && ! $this->limiter->allow( 'ip:' . $ip, $settings['rate_limit'] ) ) {
+		if ( $count_rate_limit && ! $this->limiter->allow( 'ip:' . self::rate_key( $ip ), $settings['rate_limit'] ) ) {
 			return $this->error( self::RATE_LIMITED, 429, __( 'Too many requests.', 'wp-audit-reader' ) );
 		}
 
@@ -221,12 +221,52 @@ final class AccessGuard {
 	}
 
 	/**
-	 * Address of the client as seen by the web server. Proxy headers are ignored because they can be forged.
+	 * Address of the client. The connecting address is used unless it belongs to a trusted proxy; then the
+	 * X-Forwarded-For chain is read from the right and the first address that is not a trusted proxy is the client.
+	 * A malformed chain falls back to the connecting address.
 	 */
 	public static function client_ip(): string {
 		$address = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		$remote  = false !== filter_var( $address, FILTER_VALIDATE_IP ) ? $address : '0.0.0.0';
+		$proxies = Settings::all()['trusted_proxies'];
 
-		return false !== filter_var( $address, FILTER_VALIDATE_IP ) ? $address : '0.0.0.0';
+		if ( array() === $proxies || ! IpMatcher::matches( $remote, $proxies ) ) {
+			return $remote;
+		}
+
+		$chain = isset( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) : '';
+
+		foreach ( array_reverse( array_map( 'trim', explode( ',', $chain ) ) ) as $hop ) {
+			if ( false === filter_var( $hop, FILTER_VALIDATE_IP ) ) {
+				return $remote;
+			}
+
+			if ( ! IpMatcher::matches( $hop, $proxies ) ) {
+				return $hop;
+			}
+		}
+
+		return $remote;
+	}
+
+	/**
+	 * Rate limit bucket for an address: an IPv6 client is counted per /64, so rotating through its own prefix
+	 * does not buy a fresh allowance.
+	 *
+	 * @param string $ip Client address.
+	 */
+	public static function rate_key( string $ip ): string {
+		$binary = false !== filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6 ) ? inet_pton( $ip ) : false;
+
+		if ( false === $binary || 16 !== strlen( $binary ) ) {
+			return $ip;
+		}
+
+		if ( str_repeat( "\0", 10 ) . "\xff\xff" === substr( $binary, 0, 12 ) ) {
+			return implode( '.', array_map( 'ord', str_split( substr( $binary, 12 ) ) ) );
+		}
+
+		return 'v6:' . bin2hex( substr( $binary, 0, 8 ) );
 	}
 
 	/**

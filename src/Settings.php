@@ -21,13 +21,14 @@ final class Settings {
 	/**
 	 * Default values.
 	 *
-	 * @return array{enabled:bool,oauth_enabled:bool,ip_allowlist:string[],rate_limit:int,extra_patterns:string[],suspicious_words:string[],allowed_domains:string[],show_user_emails:bool}
+	 * @return array{enabled:bool,oauth_enabled:bool,ip_allowlist:string[],trusted_proxies:string[],rate_limit:int,extra_patterns:string[],suspicious_words:string[],allowed_domains:string[],show_user_emails:bool}
 	 */
 	public static function defaults(): array {
 		return array(
 			'enabled'          => false,
 			'oauth_enabled'    => false,
 			'ip_allowlist'     => array(),
+			'trusted_proxies'  => array(),
 			'rate_limit'       => self::DEFAULT_RATE_LIMIT,
 			'extra_patterns'   => array(),
 			'suspicious_words' => array(),
@@ -39,7 +40,7 @@ final class Settings {
 	/**
 	 * Current settings with defaults filled in.
 	 *
-	 * @return array{enabled:bool,oauth_enabled:bool,ip_allowlist:string[],rate_limit:int,extra_patterns:string[],suspicious_words:string[],allowed_domains:string[],show_user_emails:bool}
+	 * @return array{enabled:bool,oauth_enabled:bool,ip_allowlist:string[],trusted_proxies:string[],rate_limit:int,extra_patterns:string[],suspicious_words:string[],allowed_domains:string[],show_user_emails:bool}
 	 */
 	public static function all(): array {
 		$stored = get_option( self::OPTION, array() );
@@ -51,7 +52,7 @@ final class Settings {
 	 * Normalizes untrusted input into a complete, valid settings array.
 	 *
 	 * @param array<string,mixed> $input Raw settings.
-	 * @return array{enabled:bool,oauth_enabled:bool,ip_allowlist:string[],rate_limit:int,extra_patterns:string[],suspicious_words:string[],allowed_domains:string[],show_user_emails:bool}
+	 * @return array{enabled:bool,oauth_enabled:bool,ip_allowlist:string[],trusted_proxies:string[],rate_limit:int,extra_patterns:string[],suspicious_words:string[],allowed_domains:string[],show_user_emails:bool}
 	 */
 	public static function sanitize( array $input ): array {
 		$defaults = self::defaults();
@@ -64,6 +65,12 @@ final class Settings {
 			'ip_allowlist'     => array_values(
 				array_filter(
 					self::to_list( $input['ip_allowlist'] ?? array() ),
+					array( IpMatcher::class, 'is_valid_entry' )
+				)
+			),
+			'trusted_proxies'  => array_values(
+				array_filter(
+					self::to_list( $input['trusted_proxies'] ?? array() ),
 					array( IpMatcher::class, 'is_valid_entry' )
 				)
 			),

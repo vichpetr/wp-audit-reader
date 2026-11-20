@@ -15,5 +15,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - Administration of OAuth authorizations (list, revoke, discovery check), a real-HTTP OAuth end-to-end check in CI and documentation.
 
 ### Fixed
+- OAuth: presenting a used authorization code again revokes the tokens it produced; an authorization ends 90 days after consent; revocation holds against a refresh that was in flight; `grant_type` is compared strictly; a 401 for a presented token carries `error="invalid_token"`; the consent page warns that the client name is unverified; discovery lists `authorization_response_iss_parameter_supported` and the revocation authentication method.
+- Client address behind a reverse proxy: new **Trusted proxies** setting; an IPv6 client is rate limited per /64; uninstall also removes authorization codes, revocation markers and rate limit counters.
 - OAuth: a Bearer token is recognised only on the MCP route itself, after the kill switch and IP allowlist, and only for accounts that still hold the audit reader role; a role change revokes the account's tokens.
 - OAuth: clients that never obtained a token expire after a day and free their place; redirect addresses ending in `?` or `#` are refused; the consent page no longer sets `form-action`, which could block the redirect back to the client.

@@ -172,6 +172,8 @@ final class Consent {
 			'<strong>' . esc_html( $host ) . '</strong>'
 		) . '</p>';
 
+		$body .= '<p>' . esc_html__( 'The name is chosen by the application and is not verified. Continue only if you started this connection yourself.', 'wp-audit-reader' ) . '</p>';
+
 		if ( array() === $accounts ) {
 			$body .= '<p>' . esc_html__( 'There is no account with the audit reader role yet. Create one under Users, then start the connection again.', 'wp-audit-reader' ) . '</p>';
 		} else {

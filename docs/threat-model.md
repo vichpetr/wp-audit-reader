@@ -13,7 +13,7 @@ The plugin lets an agent read the state of a WordPress site. It never changes th
 | Steal secrets through the output | Single `Redactor` over every output (hashes, salts, DB credentials, tokens, keys, cookies, URL parameters); `wp-config.php` is never returned; a corpus of known secrets is checked against every ability in CI |
 | Read files outside the site | `SafeFs` is the only filesystem layer: real path must stay inside the root, no `..`, no null bytes, no symlinks out; size and time limits; code is never returned, only path, line and pattern name |
 | Abuse by a stolen password | HTTPS only, optional IP allowlist, rate limit per address and user, kill switch off by default, request log, one-click revocation |
-| Get a token by abusing OAuth (optional, off by default) | Only an administrator on the WordPress consent screen can approve, with a nonce and a page that cannot be framed; PKCE S256 is required; the redirect address must equal a registered one, and registrations are limited to known hosts and loopback; codes last 60 seconds and work once; refresh tokens rotate and reuse revokes the authorization; only hashes are stored; tokens work on the MCP endpoint only; everything is revoked when OAuth is switched off |
+| Get a token by abusing OAuth (optional, off by default) | Only an administrator on the WordPress consent screen can approve, with a nonce and a page that cannot be framed; PKCE S256 is required; the redirect address must equal a registered one, and registrations are limited to known hosts and loopback; codes last 60 seconds and work once; refresh tokens rotate, reuse of a refresh token or of an authorization code revokes the authorization, and an authorization ends 90 days after consent; only hashes are stored; tokens work on the MCP endpoint only; everything is revoked when OAuth is switched off |
 | Tamper with the plugin | `self-check` reports a tree hash of the plugin files; the agent compares it with the value published with the GitHub Release |
 | Poisoned content (prompt injection) | Content is analysed as text; output carries 160-character excerpts at most and structured fields; treat excerpts as untrusted data |
 
@@ -28,7 +28,7 @@ PHP running on a compromised site can bypass or lie to this plugin. Results from
 ## Known limits
 
 - Detection is pattern based; a clever attacker avoids the patterns.
-- The client address is `REMOTE_ADDR`; behind a proxy it must be passed through by the web server.
+- The client address is `REMOTE_ADDR`, or the address from `X-Forwarded-For` when the connection comes from a configured trusted proxy. The rate limiter is best effort: counters are not atomic, so concurrent bursts may be undercounted.
 - The rate limiter, the request log and, when OAuth is on, the OAuth clients, codes and token hashes are the only things the plugin writes besides its settings (own transients and options, no site data).
 - The OAuth endpoints (registration, token) are reachable without signing in; they are rate limited per address and answer every refusal the same way.
 - The MCP Adapter keeps session records for the connected user.

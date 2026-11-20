@@ -14,6 +14,8 @@ final class AuthCodes {
 
 	public const TTL = 60;
 
+	private const TOMBSTONE_TTL = 600;
+
 	private const PREFIX = 'wpar_code_';
 
 	/**
@@ -56,11 +58,27 @@ final class AuthCodes {
 		$name  = self::PREFIX . hash( 'sha256', $code );
 		$value = get_option( $name, null );
 
-		if ( ! is_array( $value ) || ! isset( $value['client_id'], $value['redirect_uri'], $value['code_challenge'], $value['user_id'], $value['grant_id'], $value['expires'] ) ) {
+		if ( ! is_array( $value ) || ! isset( $value['client_id'], $value['redirect_uri'], $value['code_challenge'], $value['user_id'], $value['grant_id'], $value['expires'] ) || ! empty( $value['used'] ) ) {
 			return null;
 		}
 
-		if ( ! delete_option( $name ) || (int) $value['expires'] <= time() ) {
+		if ( ! delete_option( $name ) ) {
+			return null;
+		}
+
+		add_option(
+			$name,
+			array(
+				'used'      => true,
+				'client_id' => $value['client_id'],
+				'grant_id'  => $value['grant_id'],
+				'expires'   => time() + self::TOMBSTONE_TTL,
+			),
+			'',
+			false
+		);
+
+		if ( (int) $value['expires'] <= time() ) {
 			return null;
 		}
 
@@ -71,6 +89,23 @@ final class AuthCodes {
 			'user_id'        => (int) $value['user_id'],
 			'grant_id'       => (string) $value['grant_id'],
 		);
+	}
+
+	/**
+	 * The authorization a code was already redeemed for, when it is presented again by the client it was issued to.
+	 *
+	 * @param mixed  $code      Presented code.
+	 * @param string $client_id Authenticated client.
+	 * @return string|null Grant identifier, or null when the code was not redeemed before.
+	 */
+	public function replayed_grant( $code, string $client_id ): ?string {
+		if ( ! is_string( $code ) || 1 !== preg_match( '/^wpar_ac_[0-9a-f]{64}$/', $code ) ) {
+			return null;
+		}
+
+		$value = get_option( self::PREFIX . hash( 'sha256', $code ), null );
+
+		return is_array( $value ) && ! empty( $value['used'] ) && isset( $value['grant_id'], $value['client_id'] ) && $value['client_id'] === $client_id ? (string) $value['grant_id'] : null;
 	}
 
 	/**

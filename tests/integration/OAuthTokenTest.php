@@ -249,6 +249,88 @@ final class OAuthTokenTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Presenting a used code again revokes what it produced, but only for the client it was issued to.
+	 */
+	public function test_code_replay_revokes_the_tokens_it_produced(): void {
+		$params = $this->exchange();
+		$tokens = $this->post( 'token', $params )->get_data();
+		$other  = ( new ClientStore() )->register( 'Other', array( self::REDIRECT, 'https://claude.ai/api/mcp/auth_callback' ) );
+
+		$this->post( 'token', array_merge( $params, array( 'client_id' => $other['client_id'] ) ) );
+		$this->assertSame( $this->reader, $this->bearer( $tokens['access_token'] ), 'another client cannot revoke it' );
+
+		$this->assertSame( 400, $this->post( 'token', $params )->get_status() );
+		$this->assertFalse( $this->bearer( $tokens['access_token'] ), 'the access token is revoked' );
+		$this->assertSame(
+			'invalid_grant',
+			$this->post(
+				'token',
+				array(
+					'grant_type'    => 'refresh_token',
+					'client_id'     => $this->client['client_id'],
+					'refresh_token' => $tokens['refresh_token'],
+				)
+			)->get_data()['error']
+		);
+	}
+
+	/**
+	 * The grant type must match exactly; loosely equal values are not grants.
+	 */
+	public function test_grant_type_is_compared_strictly(): void {
+		foreach ( array( true, 0, 1, array( 'authorization_code' ) ) as $value ) {
+			$request = new WP_REST_Request( 'POST', '/audit-reader/oauth/token' );
+			$request->set_header( 'Content-Type', 'application/json' );
+			$request->set_body(
+				(string) wp_json_encode(
+					array(
+						'client_id'  => $this->client['client_id'],
+						'grant_type' => $value,
+					)
+				)
+			);
+
+			$this->assertSame( 'unsupported_grant_type', rest_do_request( $request )->get_data()['error'], wp_json_encode( $value ) );
+		}
+	}
+
+	/**
+	 * An authorization cannot be refreshed forever: it ends at an absolute lifetime and never outlives it.
+	 */
+	public function test_authorization_has_an_absolute_lifetime(): void {
+		$store   = new TokenStore();
+		$args    = static function ( string $client, string $token ): array {
+			return array(
+				'grant_type'    => 'refresh_token',
+				'client_id'     => $client,
+				'refresh_token' => $token,
+			);
+		};
+		$expired = $store->issue( TokenStore::REFRESH, $this->reader, $this->client['client_id'], 'old-grant', 3600, time() - TokenStore::MAX_GRANT_TTL - 10 );
+		$this->assertSame( 'invalid_grant', $this->post( 'token', $args( $this->client['client_id'], $expired ) )->get_data()['error'] );
+
+		$ending = $store->issue( TokenStore::REFRESH, $this->reader, $this->client['client_id'], 'ending-grant', 3600, time() - TokenStore::MAX_GRANT_TTL + 100 );
+		$data   = $this->post( 'token', $args( $this->client['client_id'], $ending ) )->get_data();
+		$record = $store->record( $data['refresh_token'] );
+
+		$this->assertLessThanOrEqual( time() + 100, $record['expires'] );
+		$this->assertEqualsWithDelta( time() - TokenStore::MAX_GRANT_TTL + 100, $record['origin'], 5, 'rotation keeps the original grant time' );
+	}
+
+	/**
+	 * A token minted for a grant after its revocation does not work.
+	 */
+	public function test_revoked_grant_rejects_tokens_issued_afterwards(): void {
+		$store = new TokenStore();
+		$store->revoke_grant( 'late-grant' );
+
+		$late = $store->issue( TokenStore::ACCESS, $this->reader, $this->client['client_id'], 'late-grant', 3600 );
+
+		$this->assertNull( $store->find( $late, TokenStore::ACCESS ) );
+		$this->assertFalse( $this->bearer( $late ) );
+	}
+
+	/**
 	 * A code of an account that lost the role is refused.
 	 */
 	public function test_code_of_demoted_account(): void {

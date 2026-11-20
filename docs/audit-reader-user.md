@@ -10,7 +10,7 @@ Administrators do not see audit data. Grant `audit_reader_read` to a user explic
 
 Every request passes one guard, in this order: kill switch (off by default until an administrator enables access), HTTPS (plain HTTP only when `WP_ENVIRONMENT_TYPE` is `local`), optional IP allowlist, rate limit per address, authentication (401), Application Password only (cookie sessions are refused), the `audit_reader_read` capability (403) and a rate limit per user (429, default 60 requests per minute).
 
-The client address is `REMOTE_ADDR`; proxy headers such as `X-Forwarded-For` are ignored because they can be forged. Behind a reverse proxy, configure the web server to pass the real address as `REMOTE_ADDR`.
+The client address is `REMOTE_ADDR`; `X-Forwarded-For` is ignored because it can be forged. Behind a reverse proxy or CDN, list the proxy's addresses under **Trusted proxies** in the settings: only for a connection from one of them is the header read, from the right, and the first address that is not a trusted proxy is the client. Without that setting every visitor shares the proxy's address, and so its rate limit. An IPv6 client is counted per /64 prefix.
 
 The rate limiter keeps short-lived counters in transients owned by the plugin; this is the only data besides the settings that the plugin writes.
 
