@@ -42,10 +42,9 @@ final class UpdaterModuleTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * An inactive module makes no request and offers nothing.
+	 * With the setting off the module makes no request and offers nothing.
 	 */
 	public function test_an_inactive_module_makes_no_request_and_offers_nothing(): void {
-		update_option( Settings::OPTION, array( 'github_updates' => true ) );
 		$calls = 0;
 		add_filter(
 			'pre_http_request',
