@@ -21,7 +21,7 @@ final class Settings {
 	/**
 	 * Default values.
 	 *
-	 * @return array{enabled:bool,oauth_enabled:bool,rest_enabled:bool,ip_allowlist:string[],trusted_proxies:string[],rate_limit:int,extra_patterns:string[],suspicious_words:string[],allowed_domains:string[],show_user_emails:bool,wpscan_api_key:string}
+	 * @return array{enabled:bool,oauth_enabled:bool,rest_enabled:bool,ip_allowlist:string[],trusted_proxies:string[],rate_limit:int,extra_patterns:string[],suspicious_words:string[],allowed_domains:string[],show_user_emails:bool,wpscan_api_key:string,github_updates:bool}
 	 */
 	public static function defaults(): array {
 		return array(
@@ -36,13 +36,14 @@ final class Settings {
 			'show_user_emails' => false,
 			'allowed_domains'  => array(),
 			'wpscan_api_key'   => '',
+			'github_updates'   => false,
 		);
 	}
 
 	/**
 	 * Current settings with defaults filled in.
 	 *
-	 * @return array{enabled:bool,oauth_enabled:bool,rest_enabled:bool,ip_allowlist:string[],trusted_proxies:string[],rate_limit:int,extra_patterns:string[],suspicious_words:string[],allowed_domains:string[],show_user_emails:bool,wpscan_api_key:string}
+	 * @return array{enabled:bool,oauth_enabled:bool,rest_enabled:bool,ip_allowlist:string[],trusted_proxies:string[],rate_limit:int,extra_patterns:string[],suspicious_words:string[],allowed_domains:string[],show_user_emails:bool,wpscan_api_key:string,github_updates:bool}
 	 */
 	public static function all(): array {
 		$stored = get_option( self::OPTION, array() );
@@ -54,7 +55,7 @@ final class Settings {
 	 * Normalizes untrusted input into a complete, valid settings array.
 	 *
 	 * @param array<string,mixed> $input Raw settings.
-	 * @return array{enabled:bool,oauth_enabled:bool,rest_enabled:bool,ip_allowlist:string[],trusted_proxies:string[],rate_limit:int,extra_patterns:string[],suspicious_words:string[],allowed_domains:string[],show_user_emails:bool,wpscan_api_key:string}
+	 * @return array{enabled:bool,oauth_enabled:bool,rest_enabled:bool,ip_allowlist:string[],trusted_proxies:string[],rate_limit:int,extra_patterns:string[],suspicious_words:string[],allowed_domains:string[],show_user_emails:bool,wpscan_api_key:string,github_updates:bool}
 	 */
 	public static function sanitize( array $input ): array {
 		$defaults = self::defaults();
@@ -98,6 +99,7 @@ final class Settings {
 				)
 			),
 			'wpscan_api_key'   => isset( $input['wpscan_api_key'] ) && is_string( $input['wpscan_api_key'] ) && 1 === preg_match( '/^[A-Za-z0-9_-]{16,128}$/', trim( $input['wpscan_api_key'] ) ) ? trim( $input['wpscan_api_key'] ) : '',
+			'github_updates'   => ! empty( $input['github_updates'] ),
 		);
 	}
 

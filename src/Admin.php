@@ -159,6 +159,11 @@ final class Admin {
 					<?php self::field_list( 'suspicious_words', __( 'Extra suspicious words', 'wp-audit-reader' ), $settings['suspicious_words'] ); ?>
 					<?php self::field_list( 'allowed_domains', __( 'Allowed external domains', 'wp-audit-reader' ), $settings['allowed_domains'] ); ?>
 					<?php self::field_vulnerability_key( $settings['wpscan_api_key'] ); ?>
+					<?php
+					if ( Plugin::has_updater() ) {
+						self::field_checkbox( 'github_updates', __( 'Offer updates from GitHub Releases (checked against a signed manifest; never installed automatically)', 'wp-audit-reader' ), (bool) $settings['github_updates'] );
+					}
+					?>
 					<?php self::field_list( 'extra_patterns', __( 'Extra redaction patterns (regular expressions with delimiters)', 'wp-audit-reader' ), $settings['extra_patterns'] ); ?>
 				</table>
 				<?php submit_button(); ?>

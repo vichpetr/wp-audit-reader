@@ -24,6 +24,17 @@ jobs:
       - name: Build package
         run: bin/build-release.sh "${GITHUB_REF_NAME#v}"
 
+      - name: Sign release manifest
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          if [ -n "$RELEASE_SIGNING_KEY" ]; then
+            version="${GITHUB_REF_NAME#v}"
+            php bin/sign-release.php "$version" "dist/wp-audit-reader-$version.zip"
+          else
+            echo "RELEASE_SIGNING_KEY is not set; the release is published without a signed manifest."
+          fi
+
       - name: Extract release notes
         run: |
           version="${GITHUB_REF_NAME#v}"
@@ -34,5 +45,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/*.zip dist/*.zip.sha256 dist/checksums.txt dist/tree-hash.txt \
+          shopt -s nullglob
+          gh release create "$GITHUB_REF_NAME" dist/*.zip dist/*.zip.sha256 dist/checksums.txt dist/tree-hash.txt dist/release.json* \
             --title "$GITHUB_REF_NAME" --notes-file dist/notes.md --verify-tag

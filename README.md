@@ -37,6 +37,10 @@ For scripts and CI that do not speak MCP, **Tools → Audit Reader → Also offe
 4. Create the audit user and an Application Password, see [docs/audit-reader-user.md](docs/audit-reader-user.md).
 5. Connect a client, see [docs/connecting.md](docs/connecting.md).
 
+### Updates from GitHub (GitHub build only)
+
+The GitHub build can offer newer releases in the WordPress update list: **Tools → Audit Reader → Offer updates from GitHub Releases** (off by default). Nothing installs automatically. Before an update the plugin checks the Ed25519 signature of the release's `release.json` against a key built into the plugin and the SHA-256 of the ZIP against that manifest; any mismatch aborts the update. Releases published without a signature are never offered for install. The wordpress.org build leaves this out and updates through WordPress.org.
+
 A Czech one-page guide for the site administrator: [docs/navod-pro-spravce.md](docs/navod-pro-spravce.md).
 
 ## Revoke access
@@ -62,6 +66,7 @@ composer check
 | `composer test:integration` | PHPUnit integration suite inside wp-env (needs `start`) |
 | `composer check` | lint + stan + test |
 | `bin/build-release.sh` | build the release ZIP and checksums into `dist/` |
+| `php bin/generate-signing-key.php` | new release signing key pair (secret into the `RELEASE_SIGNING_KEY` Actions secret, public into `Updater\Verifier::PUBLIC_KEY`) |
 
 See `CLAUDE.md` for principles and workflow. Releases: tag `vX.Y.Z` on `main` after updating the plugin header, `WPAR_VERSION` and `CHANGELOG.md`.
 

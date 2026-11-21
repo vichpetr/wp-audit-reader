@@ -1,0 +1,191 @@
+<?php
+/**
+ * Updates from GitHub Releases for the build that is not distributed through wordpress.org.
+ *
+ * @package WpAuditReader
+ */
+
+namespace WpAuditReader\Updater;
+
+use WpAuditReader\Settings;
+
+/**
+ * Offers a newer release and installs it only after its signed manifest and SHA-256 check out. Nothing updates
+ * automatically; an administrator starts every update. Inert until the setting is on and a public key is built in.
+ */
+final class Module {
+
+	private const REPO      = 'vichpetr/wp-audit-reader';
+	private const DOWNLOADS = 'https://github.com/vichpetr/wp-audit-reader/releases/download/';
+	private const LATEST    = 'wpar_update_latest';
+	private const CACHE_TTL = 12 * HOUR_IN_SECONDS;
+	private const FAIL_TTL  = HOUR_IN_SECONDS;
+	private const MAX_BYTES = 4096;
+
+	/**
+	 * Registers the hooks.
+	 */
+	public static function hooks(): void {
+		add_filter( 'pre_set_site_transient_update_plugins', array( self::class, 'offer' ) );
+		add_filter( 'upgrader_pre_download', array( self::class, 'download' ), 10, 2 );
+		add_filter( 'auto_update_plugin', array( self::class, 'never_automatic' ), 10, 2 );
+	}
+
+	/**
+	 * Whether updates are switched on and can be verified.
+	 */
+	public static function active(): bool {
+		return Settings::all()['github_updates'] && Verifier::available();
+	}
+
+	/**
+	 * Address of the release package for a version.
+	 *
+	 * @param string $version Version without a leading v.
+	 */
+	public static function package_url( string $version ): string {
+		return self::asset_url( $version, 'wp-audit-reader-' . $version . '.zip' );
+	}
+
+	/**
+	 * Adds a newer release to the update list.
+	 *
+	 * @param mixed $transient The update_plugins transient.
+	 * @return mixed
+	 */
+	public static function offer( $transient ) {
+		if ( ! $transient instanceof \stdClass || ! self::active() ) {
+			return $transient;
+		}
+
+		$latest = self::latest_version();
+
+		if ( null === $latest || ! version_compare( $latest, WPAR_VERSION, '>' ) ) {
+			return $transient;
+		}
+
+		$basename = plugin_basename( WPAR_FILE );
+
+		$response = property_exists( $transient, 'response' ) && is_array( $transient->response ) ? $transient->response : array();
+
+		$response[ $basename ] = (object) array(
+			'id'          => 'github.com/' . self::REPO,
+			'slug'        => 'wp-audit-reader',
+			'plugin'      => $basename,
+			'new_version' => $latest,
+			'url'         => 'https://github.com/' . self::REPO,
+			'package'     => self::package_url( $latest ),
+		);
+
+		$transient->response = $response;
+
+		return $transient;
+	}
+
+	/**
+	 * Downloads our package and refuses it unless it matches the signed manifest.
+	 *
+	 * @param mixed  $reply   Earlier result of the filter.
+	 * @param string $package Package address.
+	 * @return mixed A file path or WP_Error for our package, the earlier reply otherwise.
+	 */
+	public static function download( $reply, $package ) {
+		if ( false !== $reply || ! is_string( $package ) || 1 !== preg_match( '#^' . preg_quote( self::DOWNLOADS, '#' ) . 'v(\d+\.\d+\.\d+)/wp-audit-reader-\1\.zip$#', $package, $found ) ) {
+			return $reply;
+		}
+
+		$version = $found[1];
+
+		if ( ! self::active() ) {
+			return new \WP_Error( 'wpar_update_disabled', __( 'Updates from GitHub are switched off or cannot be verified on this server.', 'wp-audit-reader' ) );
+		}
+
+		$manifest = Verifier::manifest(
+			self::fetch( self::asset_url( $version, 'release.json' ) ),
+			self::fetch( self::asset_url( $version, 'release.json.sig' ) ),
+			Verifier::public_key(),
+			$version
+		);
+
+		if ( null === $manifest ) {
+			return new \WP_Error( 'wpar_update_manifest', __( 'The release manifest is missing or its signature is not valid. The update was not installed.', 'wp-audit-reader' ) );
+		}
+
+		if ( ! function_exists( 'download_url' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+		}
+
+		$file = download_url( $package, 300 );
+
+		if ( is_wp_error( $file ) ) {
+			return $file;
+		}
+
+		if ( ! Verifier::file_matches( $file, $manifest['zip_sha256'] ) ) {
+			wp_delete_file( $file );
+
+			return new \WP_Error( 'wpar_update_checksum', __( 'The downloaded package does not match the signed checksum. The update was not installed.', 'wp-audit-reader' ) );
+		}
+
+		return $file;
+	}
+
+	/**
+	 * Keeps this plugin out of WordPress automatic updates.
+	 *
+	 * @param mixed $update Whether to update automatically.
+	 * @param mixed $item   Update offer.
+	 * @return mixed
+	 */
+	public static function never_automatic( $update, $item ) {
+		return is_object( $item ) && ( $item->plugin ?? null ) === plugin_basename( WPAR_FILE ) ? false : $update;
+	}
+
+	/**
+	 * Newest published version, cached; null when it cannot be determined.
+	 */
+	private static function latest_version(): ?string {
+		$cached = get_transient( self::LATEST );
+
+		if ( is_string( $cached ) ) {
+			return '' === $cached ? null : $cached;
+		}
+
+		$body    = self::fetch( 'https://api.github.com/repos/' . self::REPO . '/releases/latest' );
+		$data    = json_decode( $body, true );
+		$version = is_array( $data ) && empty( $data['draft'] ) && empty( $data['prerelease'] ) && is_string( $data['tag_name'] ?? null ) && 1 === preg_match( '/^v(\d+\.\d+\.\d+)$/', $data['tag_name'], $found ) ? $found[1] : '';
+
+		set_transient( self::LATEST, $version, '' === $version ? self::FAIL_TTL : self::CACHE_TTL );
+
+		return '' === $version ? null : $version;
+	}
+
+	/**
+	 * Small GET with a fixed user agent; an empty string on any failure.
+	 *
+	 * @param string $url Address.
+	 */
+	private static function fetch( string $url ): string {
+		$response = wp_remote_get(
+			$url,
+			array(
+				'timeout'             => 5,
+				'redirection'         => 5,
+				'user-agent'          => 'wp-audit-reader',
+				'limit_response_size' => self::MAX_BYTES,
+			)
+		);
+
+		return is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ? '' : wp_remote_retrieve_body( $response );
+	}
+
+	/**
+	 * Address of a release asset.
+	 *
+	 * @param string $version Version without a leading v.
+	 * @param string $file    Asset name.
+	 */
+	private static function asset_url( string $version, string $file ): string {
+		return self::DOWNLOADS . 'v' . $version . '/' . $file;
+	}
+}

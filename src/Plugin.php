@@ -41,6 +41,9 @@ final class Plugin {
 		AccessGuard::hooks();
 		OAuth\Module::hooks();
 		RestRoutes::hooks();
+		if ( self::has_updater() ) {
+			Updater\Module::hooks();
+		}
 		add_action( 'update_option_' . Settings::OPTION, array( self::class, 'remember_settings_change' ) );
 		add_action( 'add_option_' . Settings::OPTION, array( self::class, 'remember_settings_change' ) );
 
@@ -73,6 +76,13 @@ final class Plugin {
 				}
 			);
 		}
+	}
+
+	/**
+	 * Whether this build carries the GitHub updater; the wordpress.org package leaves it out.
+	 */
+	public static function has_updater(): bool {
+		return is_file( WPAR_DIR . '/src/Updater/Module.php' );
 	}
 
 	/**
