@@ -15,7 +15,7 @@ final class Verifier {
 	/**
 	 * Base64 Ed25519 public key that release manifests are signed with. Updates are refused while it is empty.
 	 */
-	public const PUBLIC_KEY = '';
+	public const PUBLIC_KEY = 'u9P+yj4Ga7zPQ4ahvzgN9N2s/c//Yyr0SQbvCXqEJ8o=';
 
 	/**
 	 * Whether signatures can be checked on this server.
