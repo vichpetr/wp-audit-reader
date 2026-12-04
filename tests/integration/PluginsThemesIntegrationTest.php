@@ -66,6 +66,36 @@ final class PluginsThemesIntegrationTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A drop-in, as installed by caching plugins, is listed instead of breaking the inventory.
+	 */
+	public function test_a_drop_in_is_listed(): void {
+		$dropin = WP_CONTENT_DIR . '/maintenance.php';
+		$this->assertFileDoesNotExist( $dropin );
+		file_put_contents( $dropin, "<?php\n" );
+
+		try {
+			$out = $this->run_all(
+				static function () {
+					return null;
+				}
+			);
+		} finally {
+			unlink( $dropin );
+		}
+
+		$dropins = array_values(
+			array_filter(
+				$out['items'],
+				static function ( array $item ): bool {
+					return 'drop-in' === $item['type'] && 'maintenance' === $item['slug'];
+				}
+			)
+		);
+		$this->assertCount( 1, $dropins );
+		$this->assertNotSame( '', $dropins[0]['name'] );
+	}
+
+	/**
 	 * A network error never breaks the output.
 	 */
 	public function test_inventory_with_error(): void {
