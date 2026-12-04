@@ -66,7 +66,9 @@ final class UpdaterModuleTest extends WP_UnitTestCase {
 	 */
 	public function test_foreign_packages_pass_through_and_ours_is_refused_while_inactive(): void {
 		$this->assertFalse( Module::download( false, 'https://example.com/other.zip' ) );
-		$this->assertSame( '/tmp/earlier.zip', Module::download( '/tmp/earlier.zip', Module::package_url( '1.2.3' ) ) );
+		$earlier = new WP_Error( 'earlier' );
+		$this->assertSame( $earlier, Module::download( $earlier, Module::package_url( '1.2.3' ) ) );
+		$this->assertWPError( Module::download( '/tmp/earlier.zip', Module::package_url( '1.2.3' ) ) );
 		$this->assertFalse( Module::download( false, 'https://github.com/vichpetr/wp-audit-reader/releases/download/v1.2.3/other.zip' ) );
 
 		$result = Module::download( false, Module::package_url( '1.2.3' ) );
@@ -123,6 +125,62 @@ final class UpdaterModuleTest extends WP_UnitTestCase {
 			'missing'  => array( 404, '' ),
 			'unsigned' => array( 200, '{"version":"999.0.0"}' ),
 		);
+	}
+
+	/**
+	 * A file from an earlier filter is not accepted without a verified manifest.
+	 */
+	public function test_a_file_from_an_earlier_filter_needs_a_verified_manifest(): void {
+		update_option( Settings::OPTION, array( 'github_updates' => true ) );
+		add_filter(
+			'pre_http_request',
+			static function () {
+				return new WP_Error( 'blocked' );
+			}
+		);
+
+		$result = Module::download( __FILE__, Module::package_url( '1.2.3' ) );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'wpar_update_manifest', $result->get_error_code() );
+	}
+
+	/**
+	 * Deactivation removes our cached offer and keeps the others.
+	 */
+	public function test_deactivation_withdraws_only_our_offer(): void {
+		$ours = plugin_basename( WPAR_FILE );
+		set_site_transient(
+			'update_plugins',
+			(object) array(
+				'response' => array(
+					$ours             => (object) array( 'new_version' => '999.0.0' ),
+					'other/other.php' => (object) array( 'new_version' => '2.0.0' ),
+				),
+			)
+		);
+
+		Module::withdraw();
+
+		$this->assertSame( array( 'other/other.php' ), array_keys( get_site_transient( 'update_plugins' )->response ) );
+		$this->assertNotFalse( has_action( 'deactivate_' . $ours, array( Module::class, 'withdraw' ) ) );
+	}
+
+	/**
+	 * Version details are answered locally only for this plugin while active.
+	 */
+	public function test_version_details_are_answered_only_for_this_plugin(): void {
+		$this->assertFalse( Module::information( false, 'plugin_information', (object) array( 'slug' => 'wp-audit-reader' ) ) );
+
+		update_option( Settings::OPTION, array( 'github_updates' => true ) );
+		set_transient( 'wpar_update_latest', '999.0.0' );
+
+		$this->assertFalse( Module::information( false, 'plugin_information', (object) array( 'slug' => 'akismet' ) ) );
+
+		$details = Module::information( false, 'plugin_information', (object) array( 'slug' => 'wp-audit-reader' ) );
+
+		$this->assertSame( '999.0.0', $details->version );
+		$this->assertStringContainsString( '/vichpetr/wp-audit-reader/releases', $details->sections['changelog'] );
 	}
 
 	/**

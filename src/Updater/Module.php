@@ -32,6 +32,8 @@ final class Module {
 		add_filter( 'pre_set_site_transient_update_plugins', array( self::class, 'offer' ) );
 		add_filter( 'upgrader_pre_download', array( self::class, 'download' ), 10, 2 );
 		add_filter( 'auto_update_plugin', array( self::class, 'never_automatic' ), 10, 2 );
+		add_filter( 'plugins_api', array( self::class, 'information' ), 10, 3 );
+		register_deactivation_hook( WPAR_FILE, array( self::class, 'withdraw' ) );
 	}
 
 	/**
@@ -93,7 +95,7 @@ final class Module {
 	 * @return mixed A file path or WP_Error for our package, the earlier reply otherwise.
 	 */
 	public static function download( $reply, $package ) {
-		if ( false !== $reply || ! is_string( $package ) || 1 !== preg_match( '#^' . preg_quote( self::DOWNLOADS, '#' ) . 'v(\d+\.\d+\.\d+)/wp-audit-reader-\1\.zip$#', $package, $found ) ) {
+		if ( is_wp_error( $reply ) || ! is_string( $package ) || 1 !== preg_match( '#^' . preg_quote( self::DOWNLOADS, '#' ) . 'v(\d+\.\d+\.\d+)/wp-audit-reader-\1\.zip$#', $package, $found ) ) {
 			return $reply;
 		}
 
@@ -109,6 +111,11 @@ final class Module {
 			return new \WP_Error( 'wpar_update_manifest', __( 'The release manifest is missing or its signature is not valid. The update was not installed.', 'wp-audit-reader' ) );
 		}
 
+		// A path supplied by an earlier filter is installed as it is, so it must pass the same check.
+		if ( false !== $reply ) {
+			return is_string( $reply ) && Verifier::file_matches( $reply, $manifest['zip_sha256'] ) ? $reply : self::checksum_error();
+		}
+
 		if ( ! function_exists( 'download_url' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/file.php';
 		}
@@ -122,10 +129,57 @@ final class Module {
 		if ( ! Verifier::file_matches( $file, $manifest['zip_sha256'] ) ) {
 			wp_delete_file( $file );
 
-			return new \WP_Error( 'wpar_update_checksum', __( 'The downloaded package does not match the signed checksum. The update was not installed.', 'wp-audit-reader' ) );
+			return self::checksum_error();
 		}
 
 		return $file;
+	}
+
+	/**
+	 * Answers "View version details", which WordPress would otherwise ask wordpress.org.
+	 *
+	 * @param mixed  $result Earlier result of the filter.
+	 * @param string $action Requested API action.
+	 * @param mixed  $args   Request arguments.
+	 * @return mixed
+	 */
+	public static function information( $result, $action, $args ) {
+		if ( 'plugin_information' !== $action || ! is_object( $args ) || 'wp-audit-reader' !== ( $args->slug ?? null ) || ! self::active() ) {
+			return $result;
+		}
+
+		$releases = 'https://github.com/' . self::REPO . '/releases';
+
+		return (object) array(
+			'name'     => 'WP Audit Reader',
+			'slug'     => 'wp-audit-reader',
+			'version'  => self::latest_version() ?? WPAR_VERSION,
+			'homepage' => 'https://github.com/' . self::REPO,
+			'sections' => array(
+				'changelog' => '<p><a href="' . esc_url( $releases ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Release notes on GitHub', 'wp-audit-reader' ) . '</a></p>',
+			),
+		);
+	}
+
+	/**
+	 * Drops our cached offer: once the plugin is inactive nothing would verify that package.
+	 */
+	public static function withdraw(): void {
+		$transient = get_site_transient( 'update_plugins' );
+		$basename  = plugin_basename( WPAR_FILE );
+
+		if ( ! $transient instanceof \stdClass || ! isset( $transient->response[ $basename ] ) ) {
+			return;
+		}
+
+		// Saving the transient would otherwise add the offer straight back.
+		remove_filter( 'pre_set_site_transient_update_plugins', array( self::class, 'offer' ) );
+
+		$response = $transient->response;
+		unset( $response[ $basename ] );
+		$transient->response = $response;
+
+		set_site_transient( 'update_plugins', $transient );
 	}
 
 	/**
@@ -137,6 +191,13 @@ final class Module {
 	 */
 	public static function never_automatic( $update, $item ) {
 		return is_object( $item ) && ( $item->plugin ?? null ) === plugin_basename( WPAR_FILE ) ? false : $update;
+	}
+
+	/**
+	 * Refusal of a package that differs from the signed manifest.
+	 */
+	private static function checksum_error(): \WP_Error {
+		return new \WP_Error( 'wpar_update_checksum', __( 'The downloaded package does not match the signed checksum. The update was not installed.', 'wp-audit-reader' ) );
 	}
 
 	/**
