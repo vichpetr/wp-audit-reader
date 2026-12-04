@@ -256,4 +256,18 @@ final class PluginIntegrityServiceTest extends TestCase {
 
 		$this->assertSame( 1, $out['items']['demo']['counts']['missing'] );
 	}
+
+	/**
+	 * An official file that cannot be inspected never passes as clean.
+	 */
+	public function test_a_file_that_cannot_be_checked_is_reported(): void {
+		$lib = $this->root . '/wp-content/plugins/demo/inc/lib.php';
+		unlink( $lib );
+		symlink( __FILE__, $lib );
+
+		$out = $this->run_all();
+
+		$this->assertArrayHasKey( 'plugins/unchecked-demo', $out['findings'] );
+		$this->assertContains( 'unchecked_file:wp-content/plugins/demo/inc/lib.php', $out['warnings'] );
+	}
 }

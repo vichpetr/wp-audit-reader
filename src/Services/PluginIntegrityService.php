@@ -212,6 +212,8 @@ final class PluginIntegrityService implements Service {
 	 * @param array<string,mixed>             $result Result, modified in place.
 	 */
 	private function compare( SafeFs $fs, array $entry, array $local, array $sums, array &$item, array &$result ): void {
+		$unchecked = array();
+
 		foreach ( $sums as $relative => $md5s ) {
 			++$item['counts']['checked'];
 			// A file absent from a truncated listing may still exist, so only the filesystem can call it missing.
@@ -223,7 +225,14 @@ final class PluginIntegrityService implements Service {
 				$is_code  = 1 === preg_match( self::CODE_EXT, $relative );
 				$severity = $is_code ? Finding::CRITICAL : Finding::WARN;
 				$this->record( $entry, $item, $result, 'modified', $relative, $path, $severity );
+			} elseif ( SafeFs::OK !== $meta['status'] ) {
+				$unchecked[]          = $path;
+				$result['warnings'][] = 'unchecked_file:' . $path;
 			}
+		}
+
+		if ( array() !== $unchecked ) {
+			$result['findings'][] = Finding::make( 'plugins/unchecked-' . Finding::slug( $entry['slug'] ), Finding::WARN, 'Some official files could not be checked (unreadable, too large or linked outside)', $entry['slug'] . ': ' . count( $unchecked ), array( 'path' => $unchecked[0] ) );
 		}
 
 		foreach ( $local as $relative => $path ) {
