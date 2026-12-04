@@ -15,7 +15,7 @@ One user with one capability (`audit_reader_read`), one MCP endpoint (`/wp-json/
 | `plugins-themes` | inventory of plugins, mu-plugins, drop-ins, themes; WordPress.org status, known vulnerabilities with a WPScan key |
 | `core-integrity` | core files against official checksums |
 | `plugin-integrity` | plugins against WordPress.org checksums |
-| `suspicious-files` | PHP in uploads, double extensions, code patterns, recent changes |
+| `suspicious-files` | PHP in uploads (also inside images), double extensions, code patterns, recent changes |
 | `content-scan` | injected links, embeds, hidden spam in content |
 | `users-access` | users, roles, sessions, access risks |
 | `configuration` | .htaccess, robots.txt, permissions, leftovers, REST, Site Health |
