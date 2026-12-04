@@ -80,13 +80,14 @@ final class Module {
 			return $transient;
 		}
 
-		$latest = self::latest_version();
+		$latest   = self::latest_version();
+		$basename = plugin_basename( WPAR_FILE );
+		// Right after an update the old code is still loaded, so WPAR_VERSION lags behind what WordPress has read from disk.
+		$installed = ( (array) ( $transient->checked ?? array() ) )[ $basename ] ?? WPAR_VERSION;
 
-		if ( null === $latest || ! version_compare( $latest, WPAR_VERSION, '>' ) ) {
+		if ( null === $latest || ! version_compare( $latest, (string) $installed, '>' ) ) {
 			return $transient;
 		}
-
-		$basename = plugin_basename( WPAR_FILE );
 
 		$response = property_exists( $transient, 'response' ) && is_array( $transient->response ) ? $transient->response : array();
 

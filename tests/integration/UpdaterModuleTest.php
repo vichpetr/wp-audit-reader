@@ -167,6 +167,21 @@ final class UpdaterModuleTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The version WordPress read from disk decides, not the one still loaded.
+	 */
+	public function test_an_already_installed_release_is_not_offered(): void {
+		$ours = plugin_basename( WPAR_FILE );
+		update_option( Settings::OPTION, array( 'github_updates' => true ) );
+		set_transient( 'wpar_update_latest', '999.0.0' );
+
+		$installed = Module::offer( (object) array( 'checked' => array( $ours => '999.0.0' ) ) );
+		$older     = Module::offer( (object) array( 'checked' => array( $ours => '998.0.0' ) ) );
+
+		$this->assertFalse( isset( $installed->response[ $ours ] ) );
+		$this->assertSame( '999.0.0', $older->response[ $ours ]->new_version );
+	}
+
+	/**
 	 * Switching the setting off removes the cached offer.
 	 */
 	public function test_switching_updates_off_withdraws_the_offer(): void {
