@@ -20,7 +20,10 @@ final class Module {
 	private const LATEST    = 'wpar_update_latest';
 	private const CACHE_TTL = 12 * HOUR_IN_SECONDS;
 	private const FAIL_TTL  = HOUR_IN_SECONDS;
-	private const MAX_BYTES = 4096;
+
+	// GitHub's release metadata carries the notes and every asset, so it needs far more room than a manifest.
+	private const API_BYTES      = 524288;
+	private const MANIFEST_BYTES = 4096;
 
 	/**
 	 * Registers the hooks.
@@ -100,12 +103,7 @@ final class Module {
 			return new \WP_Error( 'wpar_update_disabled', __( 'Updates from GitHub are switched off or cannot be verified on this server.', 'wp-audit-reader' ) );
 		}
 
-		$manifest = Verifier::manifest(
-			self::fetch( self::asset_url( $version, 'release.json' ) ),
-			self::fetch( self::asset_url( $version, 'release.json.sig' ) ),
-			Verifier::public_key(),
-			$version
-		);
+		$manifest = self::manifest( $version );
 
 		if ( null === $manifest ) {
 			return new \WP_Error( 'wpar_update_manifest', __( 'The release manifest is missing or its signature is not valid. The update was not installed.', 'wp-audit-reader' ) );
@@ -142,7 +140,7 @@ final class Module {
 	}
 
 	/**
-	 * Newest published version, cached; null when it cannot be determined.
+	 * Newest published version with a valid signed manifest, cached; null when there is none.
 	 */
 	private static function latest_version(): ?string {
 		$cached = get_transient( self::LATEST );
@@ -151,9 +149,13 @@ final class Module {
 			return '' === $cached ? null : $cached;
 		}
 
-		$body    = self::fetch( 'https://api.github.com/repos/' . self::REPO . '/releases/latest' );
+		$body    = self::fetch( 'https://api.github.com/repos/' . self::REPO . '/releases/latest', self::API_BYTES );
 		$data    = json_decode( $body, true );
 		$version = is_array( $data ) && empty( $data['draft'] ) && empty( $data['prerelease'] ) && is_string( $data['tag_name'] ?? null ) && 1 === preg_match( '/^v(\d+\.\d+\.\d+)$/', $data['tag_name'], $found ) ? $found[1] : '';
+
+		if ( '' !== $version && null === self::manifest( $version ) ) {
+			$version = '';
+		}
 
 		set_transient( self::LATEST, $version, '' === $version ? self::FAIL_TTL : self::CACHE_TTL );
 
@@ -161,18 +163,34 @@ final class Module {
 	}
 
 	/**
-	 * Small GET with a fixed user agent; an empty string on any failure.
+	 * The signed manifest of a release, or null unless it verifies.
 	 *
-	 * @param string $url Address.
+	 * @param string $version Version without a leading v.
+	 * @return array{version:string,zip_sha256:string}|null
 	 */
-	private static function fetch( string $url ): string {
+	private static function manifest( string $version ): ?array {
+		return Verifier::manifest(
+			self::fetch( self::asset_url( $version, 'release.json' ), self::MANIFEST_BYTES ),
+			self::fetch( self::asset_url( $version, 'release.json.sig' ), self::MANIFEST_BYTES ),
+			Verifier::public_key(),
+			$version
+		);
+	}
+
+	/**
+	 * Bounded GET with a fixed user agent; an empty string on any failure.
+	 *
+	 * @param string $url       Address.
+	 * @param int    $max_bytes Longest response to read.
+	 */
+	private static function fetch( string $url, int $max_bytes ): string {
 		$response = wp_remote_get(
 			$url,
 			array(
 				'timeout'             => 5,
 				'redirection'         => 5,
 				'user-agent'          => 'wp-audit-reader',
-				'limit_response_size' => self::MAX_BYTES,
+				'limit_response_size' => $max_bytes,
 			)
 		);
 

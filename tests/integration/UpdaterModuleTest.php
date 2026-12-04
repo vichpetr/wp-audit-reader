@@ -76,6 +76,56 @@ final class UpdaterModuleTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A newer release without a valid signature is not offered.
+	 *
+	 * @dataProvider unverifiable_manifests
+	 *
+	 * @param int    $status   Status of the manifest requests.
+	 * @param string $manifest Body of the manifest requests.
+	 */
+	public function test_a_release_without_a_valid_signature_is_not_offered( int $status, string $manifest ): void {
+		update_option( Settings::OPTION, array( 'github_updates' => true ) );
+		$limits = array();
+		add_filter(
+			'pre_http_request',
+			static function ( $reply, $args, $url ) use ( &$limits, $status, $manifest ) {
+				$limits[ $url ] = $args['limit_response_size'];
+				$is_api         = 0 === strpos( $url, 'https://api.github.com/' );
+
+				return array(
+					'response' => array( 'code' => $is_api ? 200 : $status ),
+					'body'     => $is_api ? wp_json_encode(
+						array(
+							'tag_name' => 'v999.0.0',
+							'body'     => str_repeat( 'x', 20000 ),
+						)
+					) : $manifest,
+				);
+			},
+			10,
+			3
+		);
+
+		$transient = Module::offer( (object) array( 'response' => array() ) );
+
+		$this->assertSame( array(), $transient->response );
+		$this->assertGreaterThan( 20000, $limits['https://api.github.com/repos/vichpetr/wp-audit-reader/releases/latest'] );
+		$this->assertArrayHasKey( 'https://github.com/vichpetr/wp-audit-reader/releases/download/v999.0.0/release.json.sig', $limits );
+	}
+
+	/**
+	 * Manifest responses that must not lead to an offer.
+	 *
+	 * @return array<string,array{int,string}>
+	 */
+	public function unverifiable_manifests(): array {
+		return array(
+			'missing'  => array( 404, '' ),
+			'unsigned' => array( 200, '{"version":"999.0.0"}' ),
+		);
+	}
+
+	/**
 	 * This plugin is never updated automatically.
 	 */
 	public function test_this_plugin_is_never_updated_automatically(): void {

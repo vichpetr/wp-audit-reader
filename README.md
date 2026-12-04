@@ -39,7 +39,7 @@ For scripts and CI that do not speak MCP, **Tools → Audit Reader → Also offe
 
 ### Updates from GitHub (GitHub build only)
 
-The GitHub build can offer newer releases in the WordPress update list: **Tools → Audit Reader → Offer updates from GitHub Releases** (off by default). Nothing installs automatically. Before an update the plugin checks the Ed25519 signature of the release's `release.json` against a key built into the plugin and the SHA-256 of the ZIP against that manifest; any mismatch aborts the update. Releases published without a signature are never offered for install. The wordpress.org build leaves this out and updates through WordPress.org.
+The GitHub build can offer newer releases in the WordPress update list: **Tools → Audit Reader → Offer updates from GitHub Releases** (off by default). Nothing installs automatically. A release is offered only when the Ed25519 signature of its `release.json` verifies against a key built into the plugin; before installing, the signature is checked again and the SHA-256 of the ZIP is compared with that manifest. Any mismatch aborts the update. The wordpress.org build leaves this out and updates through WordPress.org.
 
 A Czech one-page guide for the site administrator: [docs/navod-pro-spravce.md](docs/navod-pro-spravce.md).
 
