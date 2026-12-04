@@ -270,4 +270,21 @@ final class PluginIntegrityServiceTest extends TestCase {
 		$this->assertArrayHasKey( 'plugins/unchecked-demo', $out['findings'] );
 		$this->assertContains( 'unchecked_file:wp-content/plugins/demo/inc/lib.php', $out['warnings'] );
 	}
+
+	/**
+	 * A plugin with many differences keeps complete counts and findings, but a capped file list.
+	 */
+	public function test_the_file_list_of_an_item_is_capped(): void {
+		file_put_contents( $this->root . '/wp-content/plugins/demo/demo.php', '<?php // changed' );
+		for ( $i = 0; $i < 150; $i++ ) {
+			file_put_contents( $this->root . '/wp-content/plugins/demo/extra-' . $i . '.txt', 'x' );
+		}
+
+		$out = $this->run_all();
+
+		$this->assertCount( 100, $out['items']['demo']['files'] );
+		$this->assertSame( 150, $out['items']['demo']['counts']['extra'] );
+		$this->assertArrayHasKey( 'plugins/modified-demo-demo.php', $out['findings'] );
+		$this->assertContains( 'files_truncated:demo', $out['warnings'] );
+	}
 }

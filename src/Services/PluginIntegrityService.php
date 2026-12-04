@@ -23,6 +23,10 @@ final class PluginIntegrityService implements Service {
 	private const CODE_EXT      = '~\.(?:php\d?|phtml|pht|phar|inc)$~i';
 	private const VOLATILE_DIR  = '~(?:^|/)(?:cache|caches|logs?|tmp|temp|uploads|backups?)/~i';
 
+	// A full batch of items must stay under the envelope size limit, which would otherwise drop the whole result.
+	private const MAX_LISTED   = 100;
+	private const MAX_WARNINGS = 20;
+
 	/**
 	 * Filesystem guard.
 	 *
@@ -77,7 +81,7 @@ final class PluginIntegrityService implements Service {
 	 * {@inheritDoc}
 	 */
 	public function description(): string {
-		return 'Verifies installed plugins against the WordPress.org checksums (modified, missing and extra files; modified or extra PHP is critical). Plugins and themes without checksums are reported as unverifiable with hashes of their PHP files. Runs a few items per call: call again with next_cursor while truncated is true.';
+		return 'Verifies installed plugins against the WordPress.org checksums (modified, missing and extra files; modified or extra PHP is critical). Plugins and themes without checksums are reported as unverifiable with hashes of their PHP files. The file list of an item is capped; its counts and the findings cover every difference. Runs a few items per call: call again with next_cursor while truncated is true.';
 	}
 
 	/**
@@ -226,8 +230,10 @@ final class PluginIntegrityService implements Service {
 				$severity = $is_code ? Finding::CRITICAL : Finding::WARN;
 				$this->record( $entry, $item, $result, 'modified', $relative, $path, $severity );
 			} elseif ( SafeFs::OK !== $meta['status'] ) {
-				$unchecked[]          = $path;
-				$result['warnings'][] = 'unchecked_file:' . $path;
+				$unchecked[] = $path;
+				if ( count( $unchecked ) <= self::MAX_WARNINGS ) {
+					$result['warnings'][] = 'unchecked_file:' . $path;
+				}
 			}
 		}
 
@@ -244,10 +250,7 @@ final class PluginIntegrityService implements Service {
 				$this->record( $entry, $item, $result, 'extra', $relative, $path, $volatile ? Finding::WARN : Finding::CRITICAL );
 			} else {
 				++$item['counts']['extra'];
-				$item['files'][] = array(
-					'path'   => $path,
-					'status' => 'extra',
-				);
+				$this->list_difference( $item, $result, 'extra', $path );
 			}
 		}
 	}
@@ -265,10 +268,7 @@ final class PluginIntegrityService implements Service {
 	 */
 	private function record( array $entry, array &$item, array &$result, string $status, string $relative, string $path, string $severity ): void {
 		++$item['counts'][ $status ];
-		$item['files'][]      = array(
-			'path'   => $path,
-			'status' => $status,
-		);
+		$this->list_difference( $item, $result, $status, $path );
 		$result['findings'][] = Finding::make(
 			'plugins/' . $status . '-' . Finding::slug( $entry['slug'] . '-' . $relative ),
 			$severity,
@@ -276,6 +276,29 @@ final class PluginIntegrityService implements Service {
 			$entry['slug'] . ' ' . $entry['version'],
 			array( 'path' => $path )
 		);
+	}
+
+	/**
+	 * Adds a file to the item's list until the list is full.
+	 *
+	 * @param array<string,mixed> $item   Item, modified in place.
+	 * @param array<string,mixed> $result Result, modified in place.
+	 * @param string              $status modified, missing or extra.
+	 * @param string              $path   Root-relative path.
+	 */
+	private function list_difference( array &$item, array &$result, string $status, string $path ): void {
+		if ( count( $item['files'] ) < self::MAX_LISTED ) {
+			$item['files'][] = array(
+				'path'   => $path,
+				'status' => $status,
+			);
+			return;
+		}
+
+		$warning = 'files_truncated:' . $item['slug'];
+		if ( ! in_array( $warning, $result['warnings'], true ) ) {
+			$result['warnings'][] = $warning;
+		}
 	}
 
 	/**
