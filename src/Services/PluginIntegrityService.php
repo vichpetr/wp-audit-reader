@@ -217,7 +217,7 @@ final class PluginIntegrityService implements Service {
 			// A file absent from a truncated listing may still exist, so only the filesystem can call it missing.
 			$path = $local[ $relative ] ?? $entry['dir'] . '/' . $relative;
 			$meta = $fs->inspect( $path, true, 'md5' );
-			if ( SafeFs::NOT_FOUND === $meta['status'] ) {
+			if ( SafeFs::NOT_FOUND === $meta['status'] || SafeFs::INVALID === $meta['status'] ) {
 				$this->record( $entry, $item, $result, 'missing', $relative, $path, Finding::WARN );
 			} elseif ( SafeFs::OK === $meta['status'] && ! in_array( strtolower( (string) $meta['md5'] ), $md5s, true ) ) {
 				$is_code  = 1 === preg_match( self::CODE_EXT, $relative );

@@ -244,4 +244,16 @@ final class PluginIntegrityServiceTest extends TestCase {
 		$this->assertContains( 'plugins/partially-listed-big', array_column( $result['findings'], 'finding_key' ) );
 		$this->assert_matches_schema( $result['data'], 'data/plugin-integrity.schema.json' );
 	}
+
+	/**
+	 * A directory standing where an official file belongs counts as a missing file.
+	 */
+	public function test_a_file_replaced_by_a_directory_is_missing(): void {
+		unlink( $this->root . '/wp-content/plugins/demo/inc/lib.php' );
+		mkdir( $this->root . '/wp-content/plugins/demo/inc/lib.php' );
+
+		$out = $this->run_all();
+
+		$this->assertSame( 1, $out['items']['demo']['counts']['missing'] );
+	}
 }
