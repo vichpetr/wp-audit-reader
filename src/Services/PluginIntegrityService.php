@@ -18,7 +18,7 @@ final class PluginIntegrityService implements Service {
 
 	private const DEFAULT_BATCH = 3;
 	private const MAX_BATCH     = 20;
-	private const MAX_FILES     = 3000;
+	private const MAX_FILES     = 20000;
 	private const MAX_HASHES    = 200;
 	private const CODE_EXT      = '~\.(?:php\d?|phtml|pht|phar|inc)$~i';
 	private const VOLATILE_DIR  = '~(?:^|/)(?:cache|caches|logs?|tmp|temp|uploads|backups?)/~i';
@@ -45,13 +45,22 @@ final class PluginIntegrityService implements Service {
 	private $inventory;
 
 	/**
+	 * Most files listed per item.
+	 *
+	 * @var int
+	 */
+	private $max_files;
+
+	/**
 	 * Creates the service.
 	 *
 	 * @param SafeFs|null                          $fs        Filesystem guard.
 	 * @param callable|null                        $checksums Checksum provider (slug, version).
 	 * @param array<int,array<string,string>>|null $inventory Inventory override.
+	 * @param int                                  $max_files Most files listed per item.
 	 */
-	public function __construct( ?SafeFs $fs = null, ?callable $checksums = null, ?array $inventory = null ) {
+	public function __construct( ?SafeFs $fs = null, ?callable $checksums = null, ?array $inventory = null, int $max_files = self::MAX_FILES ) {
+		$this->max_files = $max_files;
 		$this->fs        = $fs;
 		$this->checksums = $checksums;
 		$this->inventory = $inventory;
@@ -205,15 +214,15 @@ final class PluginIntegrityService implements Service {
 	private function compare( SafeFs $fs, array $entry, array $local, array $sums, array &$item, array &$result ): void {
 		foreach ( $sums as $relative => $md5s ) {
 			++$item['counts']['checked'];
-			if ( ! isset( $local[ $relative ] ) ) {
-				$this->record( $entry, $item, $result, 'missing', $relative, $local[ $relative ] ?? $entry['dir'] . '/' . $relative, Finding::WARN );
-				continue;
-			}
-			$meta = $fs->inspect( $local[ $relative ], true, 'md5' );
-			if ( SafeFs::OK === $meta['status'] && ! in_array( strtolower( (string) $meta['md5'] ), $md5s, true ) ) {
+			// A file absent from a truncated listing may still exist, so only the filesystem can call it missing.
+			$path = $local[ $relative ] ?? $entry['dir'] . '/' . $relative;
+			$meta = $fs->inspect( $path, true, 'md5' );
+			if ( SafeFs::NOT_FOUND === $meta['status'] ) {
+				$this->record( $entry, $item, $result, 'missing', $relative, $path, Finding::WARN );
+			} elseif ( SafeFs::OK === $meta['status'] && ! in_array( strtolower( (string) $meta['md5'] ), $md5s, true ) ) {
 				$is_code  = 1 === preg_match( self::CODE_EXT, $relative );
 				$severity = $is_code ? Finding::CRITICAL : Finding::WARN;
-				$this->record( $entry, $item, $result, 'modified', $relative, $local[ $relative ], $severity );
+				$this->record( $entry, $item, $result, 'modified', $relative, $path, $severity );
 			}
 		}
 
@@ -282,8 +291,9 @@ final class PluginIntegrityService implements Service {
 				$files[ substr( (string) $meta['path'], strlen( $dir ) + 1 ) ] = (string) $meta['path'];
 			}
 			$cursor = $page['next_cursor'];
-			if ( count( $files ) >= self::MAX_FILES ) {
+			if ( $page['truncated'] && count( $files ) >= $this->max_files ) {
 				$result['warnings'][] = 'file_list_truncated:' . $dir;
+				$result['findings'][] = Finding::make( 'plugins/partially-listed-' . Finding::slug( basename( $dir ) ), Finding::WARN, 'Too many files: some were not checked for unknown additions', $dir, array( 'path' => $dir ) );
 				break;
 			}
 		} while ( $page['truncated'] );

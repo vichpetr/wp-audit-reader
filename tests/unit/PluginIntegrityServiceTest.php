@@ -203,4 +203,45 @@ final class PluginIntegrityServiceTest extends TestCase {
 		$this->assertContains( 'checksums_unavailable:demo', $out['warnings'] );
 		$this->assertSame( 'warn', $out['findings']['plugins/cannot-verify-demo'] );
 	}
+
+	/**
+	 * Files beyond the listing limit are verified on disk, never reported missing, and the truncation is a finding.
+	 */
+	public function test_a_truncated_listing_reports_no_false_missing_files(): void {
+		$dir = $this->root . '/wp-content/plugins/big';
+		mkdir( $dir );
+		$sums = array();
+		for ( $i = 0; $i < 1005; $i++ ) {
+			$name = sprintf( 'f%04d.php', $i );
+			file_put_contents( "$dir/$name", '<?php' );
+			$sums[ $name ] = array( md5( '<?php' ) );
+		}
+		file_put_contents( "$dir/f1004.php", '<?php // changed' );
+		$sums['gone.php'] = array( md5( 'gone' ) );
+
+		$service = new PluginIntegrityService(
+			new SafeFs( $this->root ),
+			static function () use ( $sums ) {
+				return $sums;
+			},
+			array(
+				array(
+					'type'    => 'plugin',
+					'slug'    => 'big',
+					'version' => '1.0',
+					'dir'     => 'wp-content/plugins/big',
+				),
+			),
+			1000
+		);
+
+		$result = $service->run( array() );
+		$counts = $result['data']['items'][0]['counts'];
+
+		$this->assertSame( 1, $counts['missing'] );
+		$this->assertSame( 1, $counts['modified'] );
+		$this->assertContains( 'file_list_truncated:wp-content/plugins/big', $result['warnings'] );
+		$this->assertContains( 'plugins/partially-listed-big', array_column( $result['findings'], 'finding_key' ) );
+		$this->assert_matches_schema( $result['data'], 'data/plugin-integrity.schema.json' );
+	}
 }
