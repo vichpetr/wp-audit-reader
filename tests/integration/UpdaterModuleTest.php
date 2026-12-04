@@ -170,6 +170,10 @@ final class UpdaterModuleTest extends WP_UnitTestCase {
 	 * Version details are answered locally only for this plugin while active.
 	 */
 	public function test_version_details_are_answered_only_for_this_plugin(): void {
+		global $pagenow;
+		$previous = $pagenow;
+		$pagenow  = 'plugin-install.php';
+
 		$this->assertFalse( Module::information( false, 'plugin_information', (object) array( 'slug' => 'wp-audit-reader' ) ) );
 
 		update_option( Settings::OPTION, array( 'github_updates' => true ) );
@@ -181,6 +185,20 @@ final class UpdaterModuleTest extends WP_UnitTestCase {
 
 		$this->assertSame( '999.0.0', $details->version );
 		$this->assertStringContainsString( '/vichpetr/wp-audit-reader/releases', $details->sections['changelog'] );
+
+		$pagenow = 'admin-ajax.php';
+		$this->assertFalse( Module::information( false, 'plugin_information', (object) array( 'slug' => 'wp-audit-reader' ) ) );
+
+		$pagenow = $previous;
+	}
+
+	/**
+	 * On a network the verifier has to be network activated.
+	 */
+	public function test_a_network_needs_network_activation(): void {
+		$this->assertTrue( Module::loaded_for_all_updates( false, array(), 'a/a.php' ) );
+		$this->assertTrue( Module::loaded_for_all_updates( true, array( 'a/a.php' => 1 ), 'a/a.php' ) );
+		$this->assertFalse( Module::loaded_for_all_updates( true, array( 'b/b.php' => 1 ), 'a/a.php' ) );
 	}
 
 	/**

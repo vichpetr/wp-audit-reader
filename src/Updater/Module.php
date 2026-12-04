@@ -40,7 +40,20 @@ final class Module {
 	 * Whether updates are switched on and can be verified.
 	 */
 	public static function active(): bool {
-		return Settings::all()['github_updates'] && Verifier::available();
+		return Settings::all()['github_updates']
+			&& Verifier::available()
+			&& self::loaded_for_all_updates( is_multisite(), (array) get_site_option( 'active_sitewide_plugins', array() ), plugin_basename( WPAR_FILE ) );
+	}
+
+	/**
+	 * Update offers are shared by a whole network, so on multisite the verifier must run on every site of it.
+	 *
+	 * @param bool                $multisite Whether this is a network.
+	 * @param array<string,mixed> $sitewide  Network-activated plugins, keyed by basename.
+	 * @param string              $basename  This plugin.
+	 */
+	public static function loaded_for_all_updates( bool $multisite, array $sitewide, string $basename ): bool {
+		return ! $multisite || isset( $sitewide[ $basename ] );
 	}
 
 	/**
@@ -136,7 +149,8 @@ final class Module {
 	}
 
 	/**
-	 * Answers "View version details", which WordPress would otherwise ask wordpress.org.
+	 * Answers the "View version details" screen, which WordPress would otherwise ask wordpress.org. Other callers of
+	 * plugins_api, such as the directory lookup of the audit, keep getting the real directory.
 	 *
 	 * @param mixed  $result Earlier result of the filter.
 	 * @param string $action Requested API action.
@@ -144,7 +158,7 @@ final class Module {
 	 * @return mixed
 	 */
 	public static function information( $result, $action, $args ) {
-		if ( 'plugin_information' !== $action || ! is_object( $args ) || 'wp-audit-reader' !== ( $args->slug ?? null ) || ! self::active() ) {
+		if ( 'plugin-install.php' !== ( $GLOBALS['pagenow'] ?? '' ) || 'plugin_information' !== $action || ! is_object( $args ) || 'wp-audit-reader' !== ( $args->slug ?? null ) || ! self::active() ) {
 			return $result;
 		}
 
