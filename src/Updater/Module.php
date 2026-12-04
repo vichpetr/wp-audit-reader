@@ -34,13 +34,17 @@ final class Module {
 		add_filter( 'auto_update_plugin', array( self::class, 'never_automatic' ), 10, 2 );
 		add_filter( 'plugins_api', array( self::class, 'information' ), 10, 3 );
 		register_deactivation_hook( WPAR_FILE, array( self::class, 'withdraw' ) );
+		add_action( 'update_option_' . Settings::OPTION, array( self::class, 'withdraw_if_inactive' ) );
 	}
 
 	/**
 	 * Whether updates are switched on and can be verified.
 	 */
 	public static function active(): bool {
-		return Settings::all()['github_updates']
+		// Offers are network wide, so the main site's setting decides for the whole network.
+		$settings = is_multisite() ? Settings::sanitize( (array) get_blog_option( get_main_site_id(), Settings::OPTION, array() ) ) : Settings::all();
+
+		return $settings['github_updates']
 			&& Verifier::available()
 			&& self::loaded_for_all_updates( is_multisite(), (array) get_site_option( 'active_sitewide_plugins', array() ), plugin_basename( WPAR_FILE ) );
 	}
@@ -173,6 +177,15 @@ final class Module {
 				'changelog' => '<p><a href="' . esc_url( $releases ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Release notes on GitHub', 'wp-audit-reader' ) . '</a></p>',
 			),
 		);
+	}
+
+	/**
+	 * Drops a cached offer that could no longer be installed after the setting was switched off.
+	 */
+	public static function withdraw_if_inactive(): void {
+		if ( ! self::active() ) {
+			self::withdraw();
+		}
 	}
 
 	/**

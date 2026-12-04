@@ -167,6 +167,21 @@ final class UpdaterModuleTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Switching the setting off removes the cached offer.
+	 */
+	public function test_switching_updates_off_withdraws_the_offer(): void {
+		$ours = plugin_basename( WPAR_FILE );
+		update_option( Settings::OPTION, array( 'github_updates' => true ) );
+		set_transient( 'wpar_update_latest', '999.0.0' );
+		set_site_transient( 'update_plugins', (object) array( 'response' => array() ) );
+		$this->assertArrayHasKey( $ours, get_site_transient( 'update_plugins' )->response );
+
+		update_option( Settings::OPTION, array( 'github_updates' => false ) );
+
+		$this->assertArrayNotHasKey( $ours, get_site_transient( 'update_plugins' )->response );
+	}
+
+	/**
 	 * Version details are answered locally only for this plugin while active.
 	 */
 	public function test_version_details_are_answered_only_for_this_plugin(): void {
