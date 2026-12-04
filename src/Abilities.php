@@ -155,7 +155,7 @@ final class Abilities {
 	/**
 	 * Transport-level permission: the full access guard, counted and logged once per HTTP request.
 	 *
-	 * @param \WP_REST_Request<array<string,mixed>> $request Request.
+	 * @param \WP_REST_Request $request Request.
 	 * @return bool
 	 */
 	public static function transport_permission( \WP_REST_Request $request ): bool {

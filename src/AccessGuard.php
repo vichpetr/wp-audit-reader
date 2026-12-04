@@ -45,11 +45,11 @@ final class AccessGuard {
 	private static $last_error = null;
 
 	/**
-	 * Result of the first check of each request object.
+	 * First check of each request, by object id; the stored object keeps its id from being reused.
 	 *
-	 * @var \SplObjectStorage<\WP_REST_Request<array<string,mixed>>,true|\WP_Error>|null
+	 * @var array<int,array{0:object,1:true|\WP_Error}>
 	 */
-	private static $checked = null;
+	private static $checked = array();
 
 	/**
 	 * Rate limiter.
@@ -170,7 +170,7 @@ final class AccessGuard {
 		self::$oauth_user        = 0;
 		self::$app_password_user = 0;
 		self::$last_error        = null;
-		self::$checked           = null;
+		self::$checked           = array();
 	}
 
 	/**
@@ -183,30 +183,30 @@ final class AccessGuard {
 	/**
 	 * Whether check_request() has already seen this request.
 	 *
-	 * @param \WP_REST_Request<array<string,mixed>> $request Request.
+	 * @param \WP_REST_Request $request Request.
 	 */
 	public static function was_checked( \WP_REST_Request $request ): bool {
-		return null !== self::$checked && self::$checked->offsetExists( $request );
+		return isset( self::$checked[ spl_object_id( $request ) ] );
 	}
 
 	/**
 	 * Checks a REST request, counting it towards the rate limits only once: WordPress calls a route's permission
 	 * callback again for every method of the route to build the Allow header.
 	 *
-	 * @param \WP_REST_Request<array<string,mixed>> $request Request.
+	 * @param \WP_REST_Request $request Request.
 	 * @return true|\WP_Error
 	 */
 	public function check_request( \WP_REST_Request $request ) {
-		if ( ! self::was_checked( $request ) ) {
-			$result = $this->check( true );
+		$id = spl_object_id( $request );
 
-			self::$checked             = self::$checked ?? new \SplObjectStorage();
-			self::$checked[ $request ] = $result;
+		if ( ! isset( self::$checked[ $id ] ) ) {
+			$result               = $this->check( true );
+			self::$checked[ $id ] = array( $request, $result );
 
 			return $result;
 		}
 
-		$first = self::$checked[ $request ];
+		$first = self::$checked[ $id ][1];
 
 		if ( true === $first ) {
 			return $this->check( false );
