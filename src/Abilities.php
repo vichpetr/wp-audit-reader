@@ -153,14 +153,16 @@ final class Abilities {
 	}
 
 	/**
-	 * Transport-level permission: the full access guard, counted once per HTTP request.
+	 * Transport-level permission: the full access guard, counted and logged once per HTTP request.
 	 *
+	 * @param \WP_REST_Request<array<string,mixed>> $request Request.
 	 * @return bool
 	 */
-	public static function transport_permission(): bool {
-		$result = ( new AccessGuard() )->check( true );
+	public static function transport_permission( \WP_REST_Request $request ): bool {
+		$repeated = AccessGuard::was_checked( $request );
+		$result   = ( new AccessGuard() )->check_request( $request );
 
-		if ( true !== $result ) {
+		if ( true !== $result && ! $repeated ) {
 			QueryLog::record( 'mcp', 'denied:' . $result->get_error_code(), 0 );
 		}
 
