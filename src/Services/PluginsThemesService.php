@@ -157,7 +157,7 @@ final class PluginsThemesService implements Service {
 			$items[] = $this->item( 'mu-plugin', basename( $file, '.php' ), $data['Name'], $data['Version'], true, $data['Author'], $data['PluginURI'], WPMU_PLUGIN_DIR . '/' . $file, null, false );
 		}
 		foreach ( get_dropins() as $file => $data ) {
-			$items[] = $this->item( 'drop-in', basename( $file, '.php' ), $data[0], '', true, '', '', WP_CONTENT_DIR . '/' . $file, null, false );
+			$items[] = $this->item( 'drop-in', basename( $file, '.php' ), $data['Name'] ? $data['Name'] : $file, '', true, '', '', WP_CONTENT_DIR . '/' . $file, null, false );
 		}
 		foreach ( wp_get_themes() as $slug => $theme ) {
 			$update  = is_object( $themes_up ) && isset( $themes_up->response[ $slug ]['new_version'] ) ? (string) $themes_up->response[ $slug ]['new_version'] : null;
