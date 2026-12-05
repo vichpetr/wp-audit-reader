@@ -309,10 +309,15 @@ final class SuspiciousFilesServiceTest extends TestCase {
 		$this->put( 'wp-content/plugins/demo/demo.php', "<?php\n\$a->system( 1 );\nB::system( 2 );\nfunction system () {}\n// the file system (default), system(s) and new Views\\System()\n" );
 		$this->put( 'wp-content/plugins/demo/shell.php', $this->code( 'system', '', '$c' ) );
 		$this->put( 'wp-content/plugins/demo/nested.php', $this->code( 'system', 'trim', '$c' ) );
+		$this->put( 'wp-content/plugins/demo/wrapped.php', $this->code( 'system', '', '($_GET["c"])' ) );
+		$this->put( 'wp-content/plugins/demo/cast.php', $this->code( 'system', '', '(string) $c' ) );
+		$this->put( 'wp-content/plugins/demo/joined.php', $this->code( 'system', '', 'CMD . $c' ) );
 
 		$findings = $this->run_all()['findings'];
 
-		$this->assertSame( 'warn', $findings['files/system-call-wp-content-plugins-demo-nested.php-l1'] );
+		foreach ( array( 'nested', 'wrapped', 'cast', 'joined' ) as $name ) {
+			$this->assertSame( 'warn', $findings[ "files/system-call-wp-content-plugins-demo-$name.php-l1" ], $name );
+		}
 
 		$this->assertSame( 'info', $findings['files/hidden-file-wp-content-themes-t-.nvmrc'] );
 		$this->assertSame( 'warn', $findings['files/hidden-file-wp-content-uploads-.nvmrc'] );
