@@ -217,6 +217,11 @@ final class PluginIntegrityService implements Service {
 	 */
 	private function compare( SafeFs $fs, array $entry, array $local, array $sums, array &$item, array &$result ): void {
 		$unchecked = array();
+		$found     = array(
+			Finding::CRITICAL => array(),
+			Finding::WARN     => array(),
+			Finding::INFO     => array(),
+		);
 
 		foreach ( $sums as $relative => $md5s ) {
 			++$item['counts']['checked'];
@@ -224,11 +229,11 @@ final class PluginIntegrityService implements Service {
 			$path = $local[ $relative ] ?? $entry['dir'] . '/' . $relative;
 			$meta = $fs->inspect( $path, true, 'md5' );
 			if ( SafeFs::NOT_FOUND === $meta['status'] || SafeFs::INVALID === $meta['status'] ) {
-				$this->record( $entry, $item, $result, 'missing', $relative, $path, Finding::WARN );
+				$this->record( $entry, $item, $result, $found, 'missing', $relative, $path, Finding::WARN );
 			} elseif ( SafeFs::OK === $meta['status'] && ! in_array( strtolower( (string) $meta['md5'] ), $md5s, true ) ) {
 				$is_code  = 1 === preg_match( self::CODE_EXT, $relative );
 				$severity = $is_code ? Finding::CRITICAL : Finding::WARN;
-				$this->record( $entry, $item, $result, 'modified', $relative, $path, $severity );
+				$this->record( $entry, $item, $result, $found, 'modified', $relative, $path, $severity );
 			} elseif ( SafeFs::OK !== $meta['status'] ) {
 				$unchecked[] = $path;
 				if ( count( $unchecked ) <= self::MAX_WARNINGS ) {
@@ -247,28 +252,42 @@ final class PluginIntegrityService implements Service {
 			}
 			if ( 1 === preg_match( self::CODE_EXT, $relative ) ) {
 				$volatile = 1 === preg_match( self::VOLATILE_DIR, '/' . $relative );
-				$this->record( $entry, $item, $result, 'extra', $relative, $path, $volatile ? Finding::WARN : Finding::CRITICAL );
+				$this->record( $entry, $item, $result, $found, 'extra', $relative, $path, $volatile ? Finding::WARN : Finding::CRITICAL );
 			} else {
 				++$item['counts']['extra'];
-				$this->list_difference( $item, $result, 'extra', $path );
+				$found[ Finding::INFO ][] = array(
+					'path'   => $path,
+					'status' => 'extra',
+				);
 			}
+		}
+
+		$listed        = array_merge( $found[ Finding::CRITICAL ], $found[ Finding::WARN ], $found[ Finding::INFO ] );
+		$item['files'] = array_slice( $listed, 0, self::MAX_LISTED );
+		if ( count( $listed ) > self::MAX_LISTED ) {
+			$result['warnings'][] = 'files_truncated:' . $entry['slug'];
 		}
 	}
 
 	/**
 	 * Records a file difference.
 	 *
-	 * @param array<string,string> $entry    Inventory entry.
-	 * @param array<string,mixed>  $item     Item, modified in place.
-	 * @param array<string,mixed>  $result   Result, modified in place.
-	 * @param string               $status   modified, missing or extra.
-	 * @param string               $relative Path inside the plugin.
-	 * @param string               $path     Root-relative path.
-	 * @param string               $severity Severity.
+	 * @param array<string,string>                          $entry    Inventory entry.
+	 * @param array<string,mixed>                           $item     Item, modified in place.
+	 * @param array<string,mixed>                           $result   Result, modified in place.
+	 * @param array<string,array<int,array<string,string>>> $found    Differences by severity, modified in place.
+	 * @param string                                        $status   modified, missing or extra.
+	 * @param string                                        $relative Path inside the plugin.
+	 * @param string                                        $path     Root-relative path.
+	 * @param string                                        $severity Severity.
 	 */
-	private function record( array $entry, array &$item, array &$result, string $status, string $relative, string $path, string $severity ): void {
+	private function record( array $entry, array &$item, array &$result, array &$found, string $status, string $relative, string $path, string $severity ): void {
 		++$item['counts'][ $status ];
-		$this->list_difference( $item, $result, $status, $path );
+		$found[ $severity ][] = array(
+			'path'   => $path,
+			'status' => $status,
+		);
+
 		$result['findings'][] = Finding::make(
 			'plugins/' . $status . '-' . Finding::slug( $entry['slug'] . '-' . $relative ),
 			$severity,
@@ -276,29 +295,6 @@ final class PluginIntegrityService implements Service {
 			$entry['slug'] . ' ' . $entry['version'],
 			array( 'path' => $path )
 		);
-	}
-
-	/**
-	 * Adds a file to the item's list until the list is full.
-	 *
-	 * @param array<string,mixed> $item   Item, modified in place.
-	 * @param array<string,mixed> $result Result, modified in place.
-	 * @param string              $status modified, missing or extra.
-	 * @param string              $path   Root-relative path.
-	 */
-	private function list_difference( array &$item, array &$result, string $status, string $path ): void {
-		if ( count( $item['files'] ) < self::MAX_LISTED ) {
-			$item['files'][] = array(
-				'path'   => $path,
-				'status' => $status,
-			);
-			return;
-		}
-
-		$warning = 'files_truncated:' . $item['slug'];
-		if ( ! in_array( $warning, $result['warnings'], true ) ) {
-			$result['warnings'][] = $warning;
-		}
 	}
 
 	/**

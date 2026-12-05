@@ -146,6 +146,22 @@ final class EnvelopeTest extends TestCase {
 	}
 
 	/**
+	 * When findings have to be cut, a critical one survives even if it comes last.
+	 */
+	public function test_truncation_keeps_the_most_severe_findings(): void {
+		$findings = array();
+		for ( $i = 0; $i < 4000; $i++ ) {
+			$findings[] = Finding::make( 'content/hit-' . $i, Finding::WARN, str_repeat( 'x', 150 ), str_repeat( 'y', 150 ) );
+		}
+		$findings[] = Finding::make( 'content/critical', Finding::CRITICAL, 'c' );
+
+		$response = $this->envelope()->build( array( 'n' => 1 ), $findings );
+
+		$this->assertSame( 'content/critical', $response['findings'][0]['finding_key'] );
+		$this->assertSame( 'content/hit-0', $response['findings'][1]['finding_key'] );
+	}
+
+	/**
 	 * Data that alone exceeds the limit is dropped.
 	 */
 	public function test_oversized_data_is_dropped(): void {

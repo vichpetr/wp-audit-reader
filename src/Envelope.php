@@ -90,7 +90,7 @@ final class Envelope {
 	}
 
 	/**
-	 * Cuts a response that exceeds the size limit: findings go first, then data.
+	 * Cuts a response that exceeds the size limit: findings go first, the least severe ones first, then data.
 	 *
 	 * @param array<string,mixed> $response Response.
 	 * @return array<string,mixed>
@@ -102,6 +102,7 @@ final class Envelope {
 
 		$response['truncated']  = true;
 		$response['warnings'][] = 'output_size_limit';
+		$response['findings']   = self::most_severe_first( $response['findings'] );
 
 		while ( array() !== $response['findings'] && self::size( $response ) > self::MAX_BYTES ) {
 			$response['findings'] = array_slice( $response['findings'], 0, intdiv( count( $response['findings'] ), 2 ) );
@@ -112,6 +113,25 @@ final class Envelope {
 		}
 
 		return $response;
+	}
+
+	/**
+	 * Orders findings by severity, keeping the order within one severity.
+	 *
+	 * @param array<int,array<string,string>> $findings Findings.
+	 * @return array<int,array<string,string>>
+	 */
+	private static function most_severe_first( array $findings ): array {
+		$buckets = array(
+			Finding::CRITICAL => array(),
+			Finding::WARN     => array(),
+			Finding::INFO     => array(),
+		);
+		foreach ( $findings as $finding ) {
+			$buckets[ $finding['severity_hint'] ?? Finding::INFO ][] = $finding;
+		}
+
+		return array_merge( ...array_values( $buckets ) );
 	}
 
 	/**

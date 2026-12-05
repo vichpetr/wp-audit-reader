@@ -284,6 +284,7 @@ final class PluginIntegrityServiceTest extends TestCase {
 
 		$this->assertCount( 100, $out['items']['demo']['files'] );
 		$this->assertSame( 150, $out['items']['demo']['counts']['extra'] );
+		$this->assertSame( 'wp-content/plugins/demo/demo.php', $out['items']['demo']['files'][0]['path'] );
 		$this->assertArrayHasKey( 'plugins/modified-demo-demo.php', $out['findings'] );
 		$this->assertContains( 'files_truncated:demo', $out['warnings'] );
 	}
