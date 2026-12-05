@@ -27,6 +27,9 @@ final class SuspiciousFilesService implements Service {
 	private const PHP_OPEN_TAG = '~<\?php\s~i';
 	private const HIDDEN_OK    = array( '.htaccess', '.user.ini', '.well-known', '.gitkeep', '.gitignore', '.ds_store' );
 
+	// Tool settings shipped inside plugins and themes; listed, but only as information.
+	private const HIDDEN_DEV = array( '.browserslistrc', '.editorconfig', '.eslintignore', '.eslintrc', '.eslintrc.json', '.gitattributes', '.jshintrc', '.npmrc', '.nvmrc', '.prettierignore', '.prettierrc', '.stylelintignore', '.stylelintrc', '.stylelintrc-css.json', '.stylelintrc.json' );
+
 	/**
 	 * Filesystem guard.
 	 *
@@ -210,7 +213,7 @@ final class SuspiciousFilesService implements Service {
 		$is_code    = 1 === preg_match( self::CODE_EXT, $path );
 		$in_uploads = '' !== $content && 0 === strpos( $path, $content . '/uploads/' );
 
-		$silence_stub = 'index.php' === $base && isset( $meta['size'] ) && (int) $meta['size'] <= 60;
+		$silence_stub = $in_uploads && 'index.php' === $base && $fs->is_inert_php( $path );
 
 		if ( $is_code && $in_uploads && ! $silence_stub ) {
 			$flags[] = array( 'php-in-uploads', Finding::CRITICAL, 'PHP file inside the uploads directory' );
@@ -219,7 +222,8 @@ final class SuspiciousFilesService implements Service {
 			$flags[] = array( 'double-extension', Finding::CRITICAL, 'File with a double extension' );
 		}
 		if ( 0 === strpos( $base, '.' ) && ! in_array( $base, self::HIDDEN_OK, true ) ) {
-			$flags[] = array( 'hidden-file', Finding::WARN, 'Hidden file' );
+			$severity = ! $in_uploads && in_array( $base, self::HIDDEN_DEV, true ) ? Finding::INFO : Finding::WARN;
+			$flags[]  = array( 'hidden-file', $severity, 'Hidden file' );
 		}
 		if ( $in_uploads && '.htaccess' === $base ) {
 			$flags[] = array( 'htaccess-in-uploads', Finding::WARN, '.htaccess inside the uploads directory' );
@@ -227,7 +231,7 @@ final class SuspiciousFilesService implements Service {
 		if ( isset( $meta['perms'] ) && ( octdec( (string) $meta['perms'] ) & 0002 ) ) {
 			$flags[] = array( 'world-writable', Finding::WARN, 'File is writable by everyone' );
 		}
-		if ( $is_code && 1 === preg_match( '~^(?=[a-z0-9]*\d)[a-z0-9]{8,}\.php$~', $base ) && 0 === preg_match( '~^(?:index|wp-[a-z-]+)\.php$~', $base ) ) {
+		if ( $is_code && self::looks_random( $base ) ) {
 			$flags[] = array( 'random-name', Finding::WARN, 'PHP file with a random-looking name' );
 		}
 
@@ -285,6 +289,23 @@ final class SuspiciousFilesService implements Service {
 				array( 'path' => $path )
 			);
 		}
+	}
+
+	/**
+	 * Whether a lowercase PHP file name looks generated. Class names such as "hmacsha1" or "secp256k1" also mix
+	 * letters and digits, so beyond that the name must be hexadecimal, hold no run of four letters, or switch to
+	 * digits at least three times.
+	 *
+	 * @param string $base Lowercase file name.
+	 */
+	private static function looks_random( string $base ): bool {
+		if ( 1 !== preg_match( '~^(?=[a-z]*\d)([a-z0-9]{8,})\.php$~', $base, $match ) ) {
+			return false;
+		}
+
+		return 1 === preg_match( '~^[0-9a-f]+$~', $match[1] )
+			|| 0 === preg_match( '~[a-z]{4}~', $match[1] )
+			|| (int) preg_match_all( '~\d+~', $match[1] ) >= 3;
 	}
 
 	/**

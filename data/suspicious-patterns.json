@@ -45,7 +45,7 @@
 		"description": "shell execution function"
 	},
 	"system-call": {
-		"regex": "~\\bsystem\\s*\\(~i",
+		"regex": "~(?<!->|::)(?<!function )\\bsystem\\s*\\(\\s*(?:$|(?=[$'\"@`]|/\\*|\\\\?[a-z_][a-z0-9_\\\\]*\\s*(?:\\(|::)))~i",
 		"severity": "warn",
 		"description": "system"
 	},
