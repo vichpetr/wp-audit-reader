@@ -6,6 +6,7 @@
  */
 
 use WpAuditReader\Envelope;
+use WpAuditReader\Finding;
 use WpAuditReader\Services\ContentScanService;
 use WpAuditReader\Tests\SchemaAssertions;
 
@@ -133,7 +134,7 @@ final class ContentScanServiceIntegrationTest extends WP_UnitTestCase {
 
 		$this->assertContains( "content/spam-link-comment-$comment_id", $findings );
 		$this->assertContains( 'content/spam-link-option-widget_text', $findings );
-		$this->assertContains( "content/spam-link-meta-$post_id-custom_html", $findings );
+		$this->assertContains( 'content/' . Finding::slug( "spam-link-meta-$post_id:custom_html" ), $findings );
 	}
 
 	/**

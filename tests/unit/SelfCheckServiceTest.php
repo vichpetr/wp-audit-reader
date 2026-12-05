@@ -6,6 +6,7 @@
  */
 
 use PHPUnit\Framework\TestCase;
+use WpAuditReader\Finding;
 use WpAuditReader\Services\SelfCheckService;
 
 /**
@@ -178,9 +179,9 @@ final class SelfCheckServiceTest extends TestCase {
 		$gone  = $this->findings( $this->facts( array( 'abilities' => array() ) ) );
 
 		$this->assertSame( 'critical', $role['self-check/role-not-minimal'] );
-		$this->assertSame( 'critical', $extra['self-check/unexpected-ability-wp-audit-reader-delete-posts'] );
-		$this->assertSame( 'critical', $extra['self-check/ability-not-readonly-wp-audit-reader-delete-posts'] );
-		$this->assertSame( 'warn', $gone['self-check/ability-missing-wp-audit-reader-a'] );
+		$this->assertSame( 'critical', $extra[ 'self-check/unexpected-ability-' . Finding::slug( 'wp-audit-reader/delete-posts' ) ] );
+		$this->assertSame( 'critical', $extra[ 'self-check/ability-not-readonly-' . Finding::slug( 'wp-audit-reader/delete-posts' ) ] );
+		$this->assertSame( 'warn', $gone[ 'self-check/ability-missing-' . Finding::slug( 'wp-audit-reader/a' ) ] );
 	}
 
 	/**

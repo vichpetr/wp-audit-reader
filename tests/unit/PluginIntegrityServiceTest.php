@@ -6,6 +6,7 @@
  */
 
 use PHPUnit\Framework\TestCase;
+use WpAuditReader\Finding;
 use WpAuditReader\SafeFs;
 use WpAuditReader\Services\PluginIntegrityService;
 use WpAuditReader\Tests\SchemaAssertions;
@@ -168,9 +169,9 @@ final class PluginIntegrityServiceTest extends TestCase {
 
 		$out = $this->run_all();
 
-		$this->assertSame( 'critical', $out['findings']['plugins/modified-demo-inc-lib.php'] );
-		$this->assertSame( 'critical', $out['findings']['plugins/extra-demo-inc-added.php'] );
-		$this->assertSame( 'warn', $out['findings']['plugins/missing-demo-readme.txt'] );
+		$this->assertSame( 'critical', $out['findings'][ 'plugins/modified-' . Finding::slug( 'demo/inc/lib.php' ) ] );
+		$this->assertSame( 'critical', $out['findings'][ 'plugins/extra-' . Finding::slug( 'demo/inc/added.php' ) ] );
+		$this->assertSame( 'warn', $out['findings'][ 'plugins/missing-' . Finding::slug( 'demo/readme.txt' ) ] );
 		$this->assertSame( 'modified', $out['items']['demo']['status'] );
 	}
 
@@ -184,8 +185,8 @@ final class PluginIntegrityServiceTest extends TestCase {
 
 		$out = $this->run_all();
 
-		$this->assertSame( 'warn', $out['findings']['plugins/extra-demo-cache-c.php'] );
-		$this->assertArrayNotHasKey( 'plugins/extra-demo-notes.txt', $out['findings'] );
+		$this->assertSame( 'warn', $out['findings'][ 'plugins/extra-' . Finding::slug( 'demo/cache/c.php' ) ] );
+		$this->assertArrayNotHasKey( 'plugins/extra-' . Finding::slug( 'demo/notes.txt' ), $out['findings'] );
 		$this->assertSame( 2, $out['items']['demo']['counts']['extra'] );
 	}
 
@@ -241,7 +242,7 @@ final class PluginIntegrityServiceTest extends TestCase {
 		$this->assertSame( 1, $counts['missing'] );
 		$this->assertSame( 1, $counts['modified'] );
 		$this->assertContains( 'file_list_truncated:wp-content/plugins/big', $result['warnings'] );
-		$this->assertContains( 'plugins/partially-listed-big', array_column( $result['findings'], 'finding_key' ) );
+		$this->assertContains( 'plugins/partially-listed-' . Finding::slug( 'wp-content/plugins/big' ), array_column( $result['findings'], 'finding_key' ) );
 		$this->assert_matches_schema( $result['data'], 'data/plugin-integrity.schema.json' );
 	}
 
@@ -285,7 +286,7 @@ final class PluginIntegrityServiceTest extends TestCase {
 		$this->assertCount( 100, $out['items']['demo']['files'] );
 		$this->assertSame( 150, $out['items']['demo']['counts']['extra'] );
 		$this->assertSame( 'wp-content/plugins/demo/demo.php', $out['items']['demo']['files'][0]['path'] );
-		$this->assertArrayHasKey( 'plugins/modified-demo-demo.php', $out['findings'] );
+		$this->assertArrayHasKey( 'plugins/modified-' . Finding::slug( 'demo/demo.php' ), $out['findings'] );
 		$this->assertContains( 'files_truncated:demo', $out['warnings'] );
 	}
 }
