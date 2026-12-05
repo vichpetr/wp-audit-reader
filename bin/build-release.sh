@@ -30,7 +30,7 @@ mkdir -p dist/stage
 git archive --format=tar --prefix=wp-audit-reader/ HEAD | tar -x -C dist/stage
 
 # The package must hold no development files, repository metadata or secrets.
-FORBIDDEN=$(cd dist/stage && find . \( -name '.git*' -o -name '.env*' -o -name '*.pem' -o -name '*.key' -o -name 'node_modules' -o -name 'vendor' -o -name 'tests' -o -name '.github' -o -name 'composer.*' -o -name 'CLAUDE.md' \) -print)
+FORBIDDEN=$(cd dist/stage && find . \( -name '.git*' -o -name '.env*' -o -name '*.pem' -o -name '*.key' -o -name 'node_modules' -o -name 'vendor' -o -name 'tests' -o -name '.github' -o -name 'composer.*' -o -name 'CLAUDE.md' -o -name 'AGENTS.md' \) -print)
 if [ -n "$FORBIDDEN" ]; then
 	echo "Forbidden files in the package:" >&2
 	echo "$FORBIDDEN" >&2

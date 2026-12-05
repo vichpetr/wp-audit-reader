@@ -36,7 +36,6 @@ final class Plugin {
 	 * Boots the plugin; stays idle and warns when required components are missing.
 	 */
 	public static function boot(): void {
-		add_action( 'init', array( self::class, 'load_textdomain' ) );
 		Role::hooks();
 		AccessGuard::hooks();
 		OAuth\Module::hooks();
@@ -90,13 +89,6 @@ final class Plugin {
 	 */
 	public static function remember_settings_change(): void {
 		update_option( Services\SelfCheckService::CHANGED_OPTION, time(), false );
-	}
-
-	/**
-	 * Loads translations.
-	 */
-	public static function load_textdomain(): void {
-		load_plugin_textdomain( 'wp-audit-reader', false, dirname( plugin_basename( WPAR_FILE ) ) . '/languages' );
 	}
 
 	/**

@@ -96,6 +96,8 @@ jobs:
         with:
           build-dir: build/wp-audit-reader
           wp-version: latest
+          # The workflow token is read-only, so the action cannot comment on the pull request.
+          repo-token: ''
           exclude-checks: plugin_readme
           # The CDN names in the content scan allowlist are data for detection, not offloaded assets.
           ignore-codes: PluginCheck.CodeAnalysis.Offloading.OffloadedContent
@@ -112,7 +114,7 @@ jobs:
           grep -q 'wp-audit-reader/wp-audit-reader.php' /tmp/listing.txt
           grep -q 'wp-audit-reader/schemas/envelope.schema.json' /tmp/listing.txt
           grep -q 'wp-audit-reader/data/suspicious-patterns.json' /tmp/listing.txt
-          ! grep -qE 'tests/|vendor/|\.github|composer\.' /tmp/listing.txt
+          ! grep -qE 'tests/|vendor/|\.github|composer\.|AGENTS\.md|CLAUDE\.md' /tmp/listing.txt
 
   composer-audit:
     name: Composer audit
