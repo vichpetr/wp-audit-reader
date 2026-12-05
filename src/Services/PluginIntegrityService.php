@@ -18,10 +18,14 @@ final class PluginIntegrityService implements Service {
 
 	private const DEFAULT_BATCH = 3;
 	private const MAX_BATCH     = 20;
-	private const MAX_FILES     = 3000;
+	private const MAX_FILES     = 20000;
 	private const MAX_HASHES    = 200;
 	private const CODE_EXT      = '~\.(?:php\d?|phtml|pht|phar|inc)$~i';
 	private const VOLATILE_DIR  = '~(?:^|/)(?:cache|caches|logs?|tmp|temp|uploads|backups?)/~i';
+
+	// A full batch of items must stay under the envelope size limit, which would otherwise drop the whole result.
+	private const MAX_LISTED   = 100;
+	private const MAX_WARNINGS = 20;
 
 	/**
 	 * Filesystem guard.
@@ -45,13 +49,22 @@ final class PluginIntegrityService implements Service {
 	private $inventory;
 
 	/**
+	 * Most files listed per item.
+	 *
+	 * @var int
+	 */
+	private $max_files;
+
+	/**
 	 * Creates the service.
 	 *
 	 * @param SafeFs|null                          $fs        Filesystem guard.
 	 * @param callable|null                        $checksums Checksum provider (slug, version).
 	 * @param array<int,array<string,string>>|null $inventory Inventory override.
+	 * @param int                                  $max_files Most files listed per item.
 	 */
-	public function __construct( ?SafeFs $fs = null, ?callable $checksums = null, ?array $inventory = null ) {
+	public function __construct( ?SafeFs $fs = null, ?callable $checksums = null, ?array $inventory = null, int $max_files = self::MAX_FILES ) {
+		$this->max_files = $max_files;
 		$this->fs        = $fs;
 		$this->checksums = $checksums;
 		$this->inventory = $inventory;
@@ -68,7 +81,7 @@ final class PluginIntegrityService implements Service {
 	 * {@inheritDoc}
 	 */
 	public function description(): string {
-		return 'Verifies installed plugins against the WordPress.org checksums (modified, missing and extra files; modified or extra PHP is critical). Plugins and themes without checksums are reported as unverifiable with hashes of their PHP files. Runs a few items per call: call again with next_cursor while truncated is true.';
+		return 'Verifies installed plugins against the WordPress.org checksums (modified, missing and extra files; modified or extra PHP is critical). Plugins and themes without checksums are reported as unverifiable with hashes of their PHP files. The file list of an item is capped; its counts and the findings cover every difference. Runs a few items per call: call again with next_cursor while truncated is true.';
 	}
 
 	/**
@@ -203,18 +216,34 @@ final class PluginIntegrityService implements Service {
 	 * @param array<string,mixed>             $result Result, modified in place.
 	 */
 	private function compare( SafeFs $fs, array $entry, array $local, array $sums, array &$item, array &$result ): void {
+		$unchecked = array();
+		$found     = array(
+			Finding::CRITICAL => array(),
+			Finding::WARN     => array(),
+			Finding::INFO     => array(),
+		);
+
 		foreach ( $sums as $relative => $md5s ) {
 			++$item['counts']['checked'];
-			if ( ! isset( $local[ $relative ] ) ) {
-				$this->record( $entry, $item, $result, 'missing', $relative, $local[ $relative ] ?? $entry['dir'] . '/' . $relative, Finding::WARN );
-				continue;
-			}
-			$meta = $fs->inspect( $local[ $relative ], true, 'md5' );
-			if ( SafeFs::OK === $meta['status'] && ! in_array( strtolower( (string) $meta['md5'] ), $md5s, true ) ) {
+			// A file absent from a truncated listing may still exist, so only the filesystem can call it missing.
+			$path = $local[ $relative ] ?? $entry['dir'] . '/' . $relative;
+			$meta = $fs->inspect( $path, true, 'md5' );
+			if ( SafeFs::NOT_FOUND === $meta['status'] || SafeFs::INVALID === $meta['status'] ) {
+				$this->record( $entry, $item, $result, $found, 'missing', $relative, $path, Finding::WARN );
+			} elseif ( SafeFs::OK === $meta['status'] && ! in_array( strtolower( (string) $meta['md5'] ), $md5s, true ) ) {
 				$is_code  = 1 === preg_match( self::CODE_EXT, $relative );
 				$severity = $is_code ? Finding::CRITICAL : Finding::WARN;
-				$this->record( $entry, $item, $result, 'modified', $relative, $local[ $relative ], $severity );
+				$this->record( $entry, $item, $result, $found, 'modified', $relative, $path, $severity );
+			} elseif ( SafeFs::OK !== $meta['status'] ) {
+				$unchecked[] = $path;
+				if ( count( $unchecked ) <= self::MAX_WARNINGS ) {
+					$result['warnings'][] = 'unchecked_file:' . $path;
+				}
 			}
+		}
+
+		if ( array() !== $unchecked ) {
+			$result['findings'][] = Finding::make( 'plugins/unchecked-' . Finding::slug( $entry['slug'] ), Finding::WARN, 'Some official files could not be checked (unreadable, too large or linked outside)', $entry['slug'] . ': ' . count( $unchecked ), array( 'path' => $unchecked[0] ) );
 		}
 
 		foreach ( $local as $relative => $path ) {
@@ -223,34 +252,42 @@ final class PluginIntegrityService implements Service {
 			}
 			if ( 1 === preg_match( self::CODE_EXT, $relative ) ) {
 				$volatile = 1 === preg_match( self::VOLATILE_DIR, '/' . $relative );
-				$this->record( $entry, $item, $result, 'extra', $relative, $path, $volatile ? Finding::WARN : Finding::CRITICAL );
+				$this->record( $entry, $item, $result, $found, 'extra', $relative, $path, $volatile ? Finding::WARN : Finding::CRITICAL );
 			} else {
 				++$item['counts']['extra'];
-				$item['files'][] = array(
+				$found[ Finding::INFO ][] = array(
 					'path'   => $path,
 					'status' => 'extra',
 				);
 			}
+		}
+
+		$listed        = array_merge( $found[ Finding::CRITICAL ], $found[ Finding::WARN ], $found[ Finding::INFO ] );
+		$item['files'] = array_slice( $listed, 0, self::MAX_LISTED );
+		if ( count( $listed ) > self::MAX_LISTED ) {
+			$result['warnings'][] = 'files_truncated:' . $entry['slug'];
 		}
 	}
 
 	/**
 	 * Records a file difference.
 	 *
-	 * @param array<string,string> $entry    Inventory entry.
-	 * @param array<string,mixed>  $item     Item, modified in place.
-	 * @param array<string,mixed>  $result   Result, modified in place.
-	 * @param string               $status   modified, missing or extra.
-	 * @param string               $relative Path inside the plugin.
-	 * @param string               $path     Root-relative path.
-	 * @param string               $severity Severity.
+	 * @param array<string,string>                          $entry    Inventory entry.
+	 * @param array<string,mixed>                           $item     Item, modified in place.
+	 * @param array<string,mixed>                           $result   Result, modified in place.
+	 * @param array<string,array<int,array<string,string>>> $found    Differences by severity, modified in place.
+	 * @param string                                        $status   modified, missing or extra.
+	 * @param string                                        $relative Path inside the plugin.
+	 * @param string                                        $path     Root-relative path.
+	 * @param string                                        $severity Severity.
 	 */
-	private function record( array $entry, array &$item, array &$result, string $status, string $relative, string $path, string $severity ): void {
+	private function record( array $entry, array &$item, array &$result, array &$found, string $status, string $relative, string $path, string $severity ): void {
 		++$item['counts'][ $status ];
-		$item['files'][]      = array(
+		$found[ $severity ][] = array(
 			'path'   => $path,
 			'status' => $status,
 		);
+
 		$result['findings'][] = Finding::make(
 			'plugins/' . $status . '-' . Finding::slug( $entry['slug'] . '-' . $relative ),
 			$severity,
@@ -282,8 +319,9 @@ final class PluginIntegrityService implements Service {
 				$files[ substr( (string) $meta['path'], strlen( $dir ) + 1 ) ] = (string) $meta['path'];
 			}
 			$cursor = $page['next_cursor'];
-			if ( count( $files ) >= self::MAX_FILES ) {
+			if ( $page['truncated'] && count( $files ) >= $this->max_files ) {
 				$result['warnings'][] = 'file_list_truncated:' . $dir;
+				$result['findings'][] = Finding::make( 'plugins/partially-listed-' . Finding::slug( basename( $dir ) ), Finding::WARN, 'Too many files: some were not checked for unknown additions', $dir, array( 'path' => $dir ) );
 				break;
 			}
 		} while ( $page['truncated'] );

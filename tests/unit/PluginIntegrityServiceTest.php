@@ -203,4 +203,89 @@ final class PluginIntegrityServiceTest extends TestCase {
 		$this->assertContains( 'checksums_unavailable:demo', $out['warnings'] );
 		$this->assertSame( 'warn', $out['findings']['plugins/cannot-verify-demo'] );
 	}
+
+	/**
+	 * Files beyond the listing limit are verified on disk, never reported missing, and the truncation is a finding.
+	 */
+	public function test_a_truncated_listing_reports_no_false_missing_files(): void {
+		$dir = $this->root . '/wp-content/plugins/big';
+		mkdir( $dir );
+		$sums = array();
+		for ( $i = 0; $i < 1005; $i++ ) {
+			$name = sprintf( 'f%04d.php', $i );
+			file_put_contents( "$dir/$name", '<?php' );
+			$sums[ $name ] = array( md5( '<?php' ) );
+		}
+		file_put_contents( "$dir/f1004.php", '<?php // changed' );
+		$sums['gone.php'] = array( md5( 'gone' ) );
+
+		$service = new PluginIntegrityService(
+			new SafeFs( $this->root ),
+			static function () use ( $sums ) {
+				return $sums;
+			},
+			array(
+				array(
+					'type'    => 'plugin',
+					'slug'    => 'big',
+					'version' => '1.0',
+					'dir'     => 'wp-content/plugins/big',
+				),
+			),
+			1000
+		);
+
+		$result = $service->run( array() );
+		$counts = $result['data']['items'][0]['counts'];
+
+		$this->assertSame( 1, $counts['missing'] );
+		$this->assertSame( 1, $counts['modified'] );
+		$this->assertContains( 'file_list_truncated:wp-content/plugins/big', $result['warnings'] );
+		$this->assertContains( 'plugins/partially-listed-big', array_column( $result['findings'], 'finding_key' ) );
+		$this->assert_matches_schema( $result['data'], 'data/plugin-integrity.schema.json' );
+	}
+
+	/**
+	 * A directory standing where an official file belongs counts as a missing file.
+	 */
+	public function test_a_file_replaced_by_a_directory_is_missing(): void {
+		unlink( $this->root . '/wp-content/plugins/demo/inc/lib.php' );
+		mkdir( $this->root . '/wp-content/plugins/demo/inc/lib.php' );
+
+		$out = $this->run_all();
+
+		$this->assertSame( 1, $out['items']['demo']['counts']['missing'] );
+	}
+
+	/**
+	 * An official file that cannot be inspected never passes as clean.
+	 */
+	public function test_a_file_that_cannot_be_checked_is_reported(): void {
+		$lib = $this->root . '/wp-content/plugins/demo/inc/lib.php';
+		unlink( $lib );
+		symlink( __FILE__, $lib );
+
+		$out = $this->run_all();
+
+		$this->assertArrayHasKey( 'plugins/unchecked-demo', $out['findings'] );
+		$this->assertContains( 'unchecked_file:wp-content/plugins/demo/inc/lib.php', $out['warnings'] );
+	}
+
+	/**
+	 * A plugin with many differences keeps complete counts and findings, but a capped file list.
+	 */
+	public function test_the_file_list_of_an_item_is_capped(): void {
+		file_put_contents( $this->root . '/wp-content/plugins/demo/demo.php', '<?php // changed' );
+		for ( $i = 0; $i < 150; $i++ ) {
+			file_put_contents( $this->root . '/wp-content/plugins/demo/extra-' . $i . '.txt', 'x' );
+		}
+
+		$out = $this->run_all();
+
+		$this->assertCount( 100, $out['items']['demo']['files'] );
+		$this->assertSame( 150, $out['items']['demo']['counts']['extra'] );
+		$this->assertSame( 'wp-content/plugins/demo/demo.php', $out['items']['demo']['files'][0]['path'] );
+		$this->assertArrayHasKey( 'plugins/modified-demo-demo.php', $out['findings'] );
+		$this->assertContains( 'files_truncated:demo', $out['warnings'] );
+	}
 }
