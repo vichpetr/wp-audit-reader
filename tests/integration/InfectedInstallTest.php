@@ -9,6 +9,7 @@
 
 use WpAuditReader\Abilities;
 use WpAuditReader\AccessGuard;
+use WpAuditReader\Finding;
 use WpAuditReader\Role;
 use WpAuditReader\SafeFs;
 use WpAuditReader\Services\ContentScanService;
@@ -239,10 +240,10 @@ final class InfectedInstallTest extends WP_UnitTestCase {
 		$expected = array(
 			"content/spam-link-post-$spam"           => 'warn',
 			"content/hidden-content-post-$frame"     => 'critical',
-			'files/php-in-uploads-wp-content-uploads-cache-1a2b3c4d5e.php' => 'critical',
-			'core/modified-wp-includes-version.php'  => 'critical',
-			'core/extra-wp-includes-class-extra-loader.php' => 'critical',
-			'files/eval-call-wp-content-plugins-rogue-plugin-rogue-plugin.php-l6' => 'warn',
+			'files/php-in-uploads-' . Finding::slug( 'wp-content/uploads/cache-1a2b3c4d5e.php' ) => 'critical',
+			'core/modified-' . Finding::slug( 'wp-includes/version.php' ) => 'critical',
+			'core/extra-' . Finding::slug( 'wp-includes/class-extra-loader.php' ) => 'critical',
+			'files/eval-call-' . Finding::slug( 'wp-content/plugins/rogue-plugin/rogue-plugin.php' ) . '-l6' => 'warn',
 			'plugins/unverified-plugin-rogue-plugin' => 'info',
 		);
 

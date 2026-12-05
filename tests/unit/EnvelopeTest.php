@@ -204,11 +204,52 @@ final class EnvelopeTest extends TestCase {
 	}
 
 	/**
+	 * Different texts never share a slug, and a text always gets the same one.
+	 */
+	public function test_slug_is_unique_and_stable(): void {
+		$dir   = 'wp-content/plugins/contact-form-7/vendor/rocklobsterinc/form-data-tree/src/';
+		$long  = str_repeat( 'a', 81 );
+		$texts = array(
+			$dir . 'class-form-data-tree.php',
+			$dir . 'class-form-data-tree-interface.php',
+			$long,
+			$long . 'b',
+			substr( $long, 0, 80 ),
+			'dir/file.php',
+			'dir-file.php',
+			'Dir/File.php',
+			'dir/File.php',
+			'dir file.php',
+			'dir//file.php',
+			'.htaccess',
+			'htaccess',
+			'###',
+			'***',
+			'item',
+			'',
+		);
+		// A file name equal to the hashed slug of another path must not collide with it.
+		$texts[] = Finding::slug( 'dir/file.php' );
+
+		$slugs = array_map( array( Finding::class, 'slug' ), $texts );
+
+		$this->assertSame( $slugs, array_values( array_unique( $slugs ) ) );
+		$this->assertSame( $slugs, array_map( array( Finding::class, 'slug' ), $texts ) );
+		foreach ( $slugs as $slug ) {
+			$this->assertMatchesRegularExpression( '~^[a-z0-9._-]{1,80}$~', $slug );
+		}
+		$this->assertStringStartsWith( 'wp-content-plugins-contact-form-7-vendor-', $slugs[0] );
+		// Pinned: tickets are matched by key across runs and releases.
+		$this->assertSame( 'dir-file.php--' . substr( hash( 'sha256', 'dir/file.php' ), 0, 12 ), Finding::slug( 'dir/file.php' ) );
+	}
+
+	/**
 	 * Slugs are safe keys.
 	 */
 	public function test_slug(): void {
-		$this->assertSame( 'hello-dolly', Finding::slug( 'Hello Dolly' ) );
-		$this->assertSame( 'item', Finding::slug( '###' ) );
+		$this->assertMatchesRegularExpression( '~^hello-dolly--[0-9a-f]{12}$~', Finding::slug( 'Hello Dolly' ) );
+		$this->assertSame( 'wp_cron.hook-1', Finding::slug( 'wp_cron.hook-1' ) );
+		$this->assertMatchesRegularExpression( '~^item--[0-9a-f]{12}$~', Finding::slug( '###' ) );
 		$this->assertSame( 1, preg_match( '~^[a-z0-9._-]+$~', Finding::slug( 'Žluťoučký kůň/..\\x' ) ) );
 	}
 

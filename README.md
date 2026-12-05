@@ -23,7 +23,7 @@ One user with one capability (`audit_reader_read`), one MCP endpoint (`/wp-json/
 | `database` | table sizes, foreign tables, revisions, transients, autoload size (names and sizes only) |
 | `debug-log` | existence, size and last lines of `debug.log`, redacted |
 
-Every output is a JSON envelope with findings (`finding_key`, `severity_hint`) and passes through one `Redactor`. See [docs/threat-model.md](docs/threat-model.md) and [docs/data-read.md](docs/data-read.md) for what is read and what never is.
+Every output is a JSON envelope with findings (`finding_key`, `severity_hint`) and passes through one `Redactor`. A `finding_key` stays the same between runs; where a path or name has to be cut or changed to fit it, it ends with `--` and a short hash of the original. See [docs/threat-model.md](docs/threat-model.md) and [docs/data-read.md](docs/data-read.md) for what is read and what never is.
 
 ### Optional REST routes
 

@@ -289,7 +289,7 @@ final class PluginIntegrityService implements Service {
 		);
 
 		$result['findings'][] = Finding::make(
-			'plugins/' . $status . '-' . Finding::slug( $entry['slug'] . '-' . $relative ),
+			'plugins/' . $status . '-' . Finding::slug( $entry['slug'] . '/' . $relative ),
 			$severity,
 			ucfirst( $status ) . ' file in plugin ' . $entry['slug'],
 			$entry['slug'] . ' ' . $entry['version'],
@@ -321,7 +321,7 @@ final class PluginIntegrityService implements Service {
 			$cursor = $page['next_cursor'];
 			if ( $page['truncated'] && count( $files ) >= $this->max_files ) {
 				$result['warnings'][] = 'file_list_truncated:' . $dir;
-				$result['findings'][] = Finding::make( 'plugins/partially-listed-' . Finding::slug( basename( $dir ) ), Finding::WARN, 'Too many files: some were not checked for unknown additions', $dir, array( 'path' => $dir ) );
+				$result['findings'][] = Finding::make( 'plugins/partially-listed-' . Finding::slug( $dir ), Finding::WARN, 'Too many files: some were not checked for unknown additions', $dir, array( 'path' => $dir ) );
 				break;
 			}
 		} while ( $page['truncated'] );

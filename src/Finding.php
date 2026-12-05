@@ -18,6 +18,9 @@ final class Finding {
 
 	public const MAX_EVIDENCE = 200;
 
+	private const MAX_SLUG    = 80;
+	private const HASH_LENGTH = 12;
+
 	/**
 	 * Creates a finding.
 	 *
@@ -55,7 +58,8 @@ final class Finding {
 	}
 
 	/**
-	 * Builds a lowercase ASCII slug usable as the second part of a key.
+	 * Builds a lowercase ASCII slug usable as the second part of a key. Text that cannot be kept as it is gets a hash
+	 * of the original, so that different items never share a slug.
 	 *
 	 * @param string $text Source text.
 	 */
@@ -63,7 +67,15 @@ final class Finding {
 		$slug = strtolower( (string) preg_replace( '~[^a-zA-Z0-9._-]+~', '-', $text ) );
 		$slug = trim( $slug, '-.' );
 
-		return '' === $slug ? 'item' : substr( $slug, 0, 80 );
+		// Text that looks like a hashed slug is hashed too, or it could take over the slug of another item.
+		if ( $slug === $text && '' !== $slug && strlen( $slug ) <= self::MAX_SLUG && 0 === preg_match( '~--[0-9a-f]{' . self::HASH_LENGTH . '}$~', $slug ) ) {
+			return $slug;
+		}
+
+		$suffix = '--' . substr( hash( 'sha256', $text ), 0, self::HASH_LENGTH );
+		$prefix = rtrim( (string) substr( $slug, 0, self::MAX_SLUG - strlen( $suffix ) ), '-.' );
+
+		return ( '' === $prefix ? 'item' : $prefix ) . $suffix;
 	}
 
 	/**

@@ -6,6 +6,7 @@
  */
 
 use PHPUnit\Framework\TestCase;
+use WpAuditReader\Finding;
 use WpAuditReader\PatternSet;
 use WpAuditReader\SafeFs;
 use WpAuditReader\Services\SuspiciousFilesService;
@@ -162,8 +163,8 @@ final class SuspiciousFilesServiceTest extends TestCase {
 
 		$out = $this->run_all();
 
-		$this->assertSame( 'critical', $out['findings']['files/php-in-uploads-wp-content-uploads-2026-11-x.php'] );
-		$this->assertSame( 'critical', $out['findings']['files/eval-decoder-wp-content-uploads-2026-11-x.php-l1'] );
+		$this->assertSame( 'critical', $out['findings'][ 'files/php-in-uploads-' . Finding::slug( 'wp-content/uploads/2026/11/x.php' ) ] );
+		$this->assertSame( 'critical', $out['findings'][ 'files/eval-decoder-' . Finding::slug( 'wp-content/uploads/2026/11/x.php' ) . '-l1' ] );
 		$this->assertSame( 1, $out['files']['wp-content/uploads/2026/11/x.php']['matches'][0]['line'] );
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- tests run without WordPress loaded.
 		$this->assertStringNotContainsString( 'base64', (string) json_encode( $out ) );
@@ -183,8 +184,8 @@ final class SuspiciousFilesServiceTest extends TestCase {
 
 		$this->assertSame(
 			array(
-				'files/php-in-image-wp-content-uploads-2026-11-avatar.png' => 'critical',
-				'files/php-in-image-wp-content-uploads-2026-11-split.gif'  => 'critical',
+				'files/php-in-image-' . Finding::slug( 'wp-content/uploads/2026/11/avatar.png' ) => 'critical',
+				'files/php-in-image-' . Finding::slug( 'wp-content/uploads/2026/11/split.gif' )  => 'critical',
 			),
 			$out['findings']
 		);
@@ -201,9 +202,9 @@ final class SuspiciousFilesServiceTest extends TestCase {
 
 		$out = $this->run_all();
 
-		$this->assertSame( 'critical', $out['findings']['files/eval-request-wp-content-plugins-demo-demo.php-l1'] );
-		$this->assertSame( 'warn', $out['findings']['files/eval-call-wp-content-plugins-demo-legacy.php-l1'] );
-		$this->assertSame( 'critical', $out['findings']['files/exec-request-wp-content-plugins-demo-exec.php-l1'] );
+		$this->assertSame( 'critical', $out['findings'][ 'files/eval-request-' . Finding::slug( 'wp-content/plugins/demo/demo.php' ) . '-l1' ] );
+		$this->assertSame( 'warn', $out['findings'][ 'files/eval-call-' . Finding::slug( 'wp-content/plugins/demo/legacy.php' ) . '-l1' ] );
+		$this->assertSame( 'critical', $out['findings'][ 'files/exec-request-' . Finding::slug( 'wp-content/plugins/demo/exec.php' ) . '-l1' ] );
 	}
 
 	/**
@@ -220,12 +221,12 @@ final class SuspiciousFilesServiceTest extends TestCase {
 
 		$out = $this->run_all();
 
-		$this->assertSame( 'critical', $out['findings']['files/double-extension-wp-content-uploads-pic.php.jpg'] );
-		$this->assertSame( 'warn', $out['findings']['files/hidden-file-wp-content-uploads-.hidden.php'] );
-		$this->assertSame( 'warn', $out['findings']['files/htaccess-in-uploads-wp-content-uploads-.htaccess'] );
-		$this->assertSame( 'warn', $out['findings']['files/world-writable-wp-content-plugins-demo-open.php'] );
-		$this->assertSame( 'warn', $out['findings']['files/random-name-wp-content-plugins-demo-a8f3k2m9x1.php'] );
-		$this->assertSame( 'warn', $out['findings']['files/random-name-a1b2c3d4e5.php'] );
+		$this->assertSame( 'critical', $out['findings'][ 'files/double-extension-' . Finding::slug( 'wp-content/uploads/pic.php.jpg' ) ] );
+		$this->assertSame( 'warn', $out['findings'][ 'files/hidden-file-' . Finding::slug( 'wp-content/uploads/.hidden.php' ) ] );
+		$this->assertSame( 'warn', $out['findings'][ 'files/htaccess-in-uploads-' . Finding::slug( 'wp-content/uploads/.htaccess' ) ] );
+		$this->assertSame( 'warn', $out['findings'][ 'files/world-writable-' . Finding::slug( 'wp-content/plugins/demo/open.php' ) ] );
+		$this->assertSame( 'warn', $out['findings'][ 'files/random-name-' . Finding::slug( 'wp-content/plugins/demo/a8f3k2m9x1.php' ) ] );
+		$this->assertSame( 'warn', $out['findings'][ 'files/random-name-' . Finding::slug( 'a1b2c3d4e5.php' ) ] );
 	}
 
 	/**
@@ -238,9 +239,9 @@ final class SuspiciousFilesServiceTest extends TestCase {
 
 		$out = $this->run_all();
 
-		$this->assertArrayNotHasKey( 'files/double-extension-wp-content-plugins-demo-settings.dist.php', $out['findings'] );
-		$this->assertArrayNotHasKey( 'files/double-extension-wp-content-plugins-demo-tool.phar.asc', $out['findings'] );
-		$this->assertSame( 'critical', $out['findings']['files/double-extension-wp-content-plugins-demo-logo.png.php'] );
+		$this->assertArrayNotHasKey( 'files/double-extension-' . Finding::slug( 'wp-content/plugins/demo/settings.dist.php' ), $out['findings'] );
+		$this->assertArrayNotHasKey( 'files/double-extension-' . Finding::slug( 'wp-content/plugins/demo/tool.phar.asc' ), $out['findings'] );
+		$this->assertSame( 'critical', $out['findings'][ 'files/double-extension-' . Finding::slug( 'wp-content/plugins/demo/logo.png.php' ) ] );
 	}
 
 	/**

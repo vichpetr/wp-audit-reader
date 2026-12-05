@@ -18,6 +18,9 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - OAuth token and revocation endpoints: access tokens (1 hour), single-use rotating refresh tokens (30 days) with reuse detection, revocation when OAuth or the plugin is switched off or the account is deleted.
 - Administration of OAuth authorizations (list, revoke, discovery check), a real-HTTP OAuth end-to-end check in CI and documentation.
 
+### Changed
+- `finding_key` is now unique per affected item. Long paths used to be cut to 80 characters, so findings of different files shared a key. A name that has to be cut or changed to fit a key (a path with `/`, upper case, other characters, more than 80 characters) now ends with `--` and a hash of the original, and the `id` of cron findings follows the same rule. **These keys differ from the previous ones**, so anything that matches findings by key (tickets, ignore lists) sees them as new once.
+
 ### Fixed
 - The plugin and theme inventory no longer fails on a site with a drop-in such as `advanced-cache.php`.
 - OAuth: presenting a used authorization code again revokes the tokens it produced; an authorization ends 90 days after consent; revocation holds against a refresh that was in flight; `grant_type` is compared strictly; a 401 for a presented token carries `error="invalid_token"`; the consent page warns that the client name is unverified; discovery lists `authorization_response_iss_parameter_supported` and the revocation authentication method.

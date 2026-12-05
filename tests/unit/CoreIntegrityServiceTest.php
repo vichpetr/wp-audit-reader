@@ -6,6 +6,7 @@
  */
 
 use PHPUnit\Framework\TestCase;
+use WpAuditReader\Finding;
 use WpAuditReader\SafeFs;
 use WpAuditReader\Services\CoreIntegrityService;
 use WpAuditReader\Tests\SchemaAssertions;
@@ -159,8 +160,8 @@ final class CoreIntegrityServiceTest extends TestCase {
 		$out    = $this->run_all();
 		$by_key = array_column( $out['findings'], 'severity_hint', 'finding_key' );
 
-		$this->assertSame( 'critical', $by_key['core/modified-wp-includes-version.php'] );
-		$this->assertSame( 'critical', $by_key['core/extra-wp-includes-extra.php'] );
+		$this->assertSame( 'critical', $by_key[ 'core/modified-' . Finding::slug( 'wp-includes/version.php' ) ] );
+		$this->assertSame( 'critical', $by_key[ 'core/extra-' . Finding::slug( 'wp-includes/extra.php' ) ] );
 		$this->assertCount( 2, $out['findings'] );
 	}
 
@@ -175,11 +176,11 @@ final class CoreIntegrityServiceTest extends TestCase {
 		$out    = $this->run_all();
 		$by_key = array_column( $out['findings'], 'severity_hint', 'finding_key' );
 
-		$this->assertSame( 'warn', $by_key['core/missing-wp-admin-index.php'] );
-		$this->assertSame( 'warn', $by_key['core/extra-wp-admin-error_log'] );
+		$this->assertSame( 'warn', $by_key[ 'core/missing-' . Finding::slug( 'wp-admin/index.php' ) ] );
+		$this->assertSame( 'warn', $by_key[ 'core/extra-' . Finding::slug( 'wp-admin/error_log' ) ] );
 		$this->assertSame( 'critical', $by_key['core/extra-stray.php'] );
 		$this->assertArrayNotHasKey( 'core/extra-wp-config.php', $by_key );
-		$this->assertArrayNotHasKey( 'core/extra-.htaccess', $by_key );
+		$this->assertArrayNotHasKey( 'core/extra-' . Finding::slug( '.htaccess' ), $by_key );
 	}
 
 	/**
