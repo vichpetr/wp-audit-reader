@@ -244,6 +244,88 @@ final class SuspiciousFilesServiceTest extends TestCase {
 	}
 
 	/**
+	 * Library class names that mix letters and digits are not random names; generated ones are.
+	 */
+	public function test_random_names(): void {
+		$ordinary  = array( 'HmacSha1', 'secp256k1', 'brainpoolP160r1', 'base64url', 'bootstrap80', 'Zf2CacheAdapter', 'Upgrade1672', 'S3compat' );
+		$generated = array( 'a8f3k2m9x1', '5d41402abc4b', 'qz7xkv2w', 'wordpress1a2b3c' );
+		foreach ( array_merge( $ordinary, $generated ) as $name ) {
+			$this->put( "wp-content/plugins/demo/$name.php", '<?php // x' );
+		}
+
+		$findings = array_keys( $this->run_all()['findings'] );
+		sort( $findings );
+		$expected = array_map(
+			static function ( string $name ): string {
+				return "files/random-name-wp-content-plugins-demo-$name.php";
+			},
+			$generated
+		);
+		sort( $expected );
+
+		$this->assertSame( $expected, $findings );
+	}
+
+	/**
+	 * An index.php in uploads is skipped only when it provably does nothing.
+	 */
+	public function test_inert_index_in_uploads(): void {
+		$inert  = array(
+			'silence' => "<?php\n// Silence is golden.\n",
+			'refuse'  => "<?php\nheader( \$_SERVER['SERVER_PROTOCOL'] . ' 404 Not Found' );\nheader( 'Status: 404 Not Found' );\n",
+			'forbid'  => '<?php http_response_code( 403 ); exit; ?>' . "\n",
+		);
+		$active = array(
+			'redirect' => "<?php header( 'Location: https://example.test' );",
+			'include'  => '<?php include $_GET["f"];',
+			'closed'   => '<?php // ?><?php phpinfo();',
+			'html'     => '<?php // x ?><script></script>',
+			'big'      => '<?php //' . str_repeat( 'a', 2000 ),
+		);
+		foreach ( $inert + $active as $dir => $content ) {
+			mkdir( "{$this->root}/wp-content/uploads/$dir" );
+			$this->put( "wp-content/uploads/$dir/index.php", $content );
+		}
+
+		$findings = array_keys( $this->run_all()['findings'] );
+		sort( $findings );
+		$expected = array_map(
+			static function ( string $dir ): string {
+				return "files/php-in-uploads-wp-content-uploads-$dir-index.php";
+			},
+			array_keys( $active )
+		);
+		sort( $expected );
+
+		$this->assertSame( $expected, $findings );
+	}
+
+	/**
+	 * Tool settings are information only, and method calls named system are not shell execution.
+	 */
+	public function test_developer_files_and_system_methods(): void {
+		$this->put( 'wp-content/themes/t/.nvmrc', '20' );
+		$this->put( 'wp-content/uploads/.nvmrc', '20' );
+		$this->put( 'wp-content/plugins/demo/demo.php', "<?php\n\$a->system( 1 );\nB::system( 2 );\nfunction system () {}\n// the file system (default), system(s) and new Views\\System()\n" );
+		$this->put( 'wp-content/plugins/demo/shell.php', $this->code( 'system', '', '$c' ) );
+		$this->put( 'wp-content/plugins/demo/nested.php', $this->code( 'system', 'trim', '$c' ) );
+		$this->put( 'wp-content/plugins/demo/wrapped.php', $this->code( 'system', '', '($_GET["c"])' ) );
+		$this->put( 'wp-content/plugins/demo/cast.php', $this->code( 'system', '', '(string) $c' ) );
+		$this->put( 'wp-content/plugins/demo/joined.php', $this->code( 'system', '', 'CMD . $c' ) );
+
+		$findings = $this->run_all()['findings'];
+
+		foreach ( array( 'nested', 'wrapped', 'cast', 'joined' ) as $name ) {
+			$this->assertSame( 'warn', $findings[ "files/system-call-wp-content-plugins-demo-$name.php-l1" ], $name );
+		}
+
+		$this->assertSame( 'info', $findings['files/hidden-file-wp-content-themes-t-.nvmrc'] );
+		$this->assertSame( 'warn', $findings['files/hidden-file-wp-content-uploads-.nvmrc'] );
+		$this->assertSame( 'warn', $findings['files/system-call-wp-content-plugins-demo-shell.php-l1'] );
+		$this->assertSame( array(), preg_grep( '~system-call-wp-content-plugins-demo-demo~', array_keys( $findings ) ) );
+	}
+
+	/**
 	 * Recently changed files are listed, old ones are not, upload media are skipped.
 	 */
 	public function test_recent_changes(): void {

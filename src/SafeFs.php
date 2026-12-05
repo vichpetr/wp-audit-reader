@@ -24,6 +24,10 @@ final class SafeFs {
 
 	private const MAX_LINE_BYTES = 65536;
 	private const SEAM_BYTES     = 256;
+	private const MAX_STUB_BYTES = 1024;
+
+	// A status header whose text is fixed; anything else, a redirect included, makes the file not inert.
+	private const INERT_CODE = '~^(?:(?:header\((?:\$_server\[\'server_protocol\'\]\.)?\'(?:status: ?|http/\d(?:\.\d)? | )?[45]\d\d[a-z ]*\'\)|http_response_code\([45]\d\d\)|(?:exit|die)(?:\(\d*\))?);)*$~i';
 
 	/**
 	 * Real path of the WordPress root without trailing slash.
@@ -352,6 +356,38 @@ final class SafeFs {
 			'status' => self::OK,
 			'files'  => array_slice( $files, 0, $this->max_files ),
 		);
+	}
+
+	/**
+	 * Whether a small PHP file provably does nothing but refuse the request: comments, a 4xx or 5xx status and exit.
+	 *
+	 * @param string $path Path relative to the root.
+	 */
+	public function is_inert_php( string $path ): bool {
+		if ( ! function_exists( 'token_get_all' ) ) {
+			return false;
+		}
+
+		$file = $this->read_excerpt( $path, self::MAX_STUB_BYTES );
+		if ( self::OK !== $file['status'] || $file['truncated'] ) {
+			return false;
+		}
+
+		$code = '';
+		foreach ( token_get_all( $file['text'] ) as $token ) {
+			if ( ! is_array( $token ) ) {
+				$code .= $token;
+			} elseif ( T_CLOSE_TAG === $token[0] ) {
+				$code .= ';';
+			} elseif ( T_INLINE_HTML === $token[0] && '' !== trim( $token[1] ) ) {
+				return false;
+			} elseif ( ! in_array( $token[0], array( T_OPEN_TAG, T_WHITESPACE, T_COMMENT, T_DOC_COMMENT, T_INLINE_HTML ), true ) ) {
+				$code .= $token[1];
+			}
+		}
+
+		// A closing tag after a finished statement adds an empty one.
+		return 1 === preg_match( self::INERT_CODE, (string) preg_replace( '~;{2,}|^;~', ';', ltrim( $code, ';' ) ) );
 	}
 
 	/**
