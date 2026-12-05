@@ -62,9 +62,10 @@ final class RestRoutes {
 			return new \WP_Error( 'audit_reader_method_not_allowed', __( 'Only GET is allowed.', 'wp-audit-reader' ), array( 'status' => 405 ) );
 		}
 
-		$result = ( new AccessGuard() )->check( true );
+		$repeated = AccessGuard::was_checked( $request );
+		$result   = ( new AccessGuard() )->check_request( $request );
 
-		if ( true !== $result ) {
+		if ( true !== $result && ! $repeated ) {
 			QueryLog::record( 'rest', 'denied:' . $result->get_error_code(), 0 );
 		}
 

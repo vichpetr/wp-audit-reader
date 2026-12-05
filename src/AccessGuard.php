@@ -45,6 +45,13 @@ final class AccessGuard {
 	private static $last_error = null;
 
 	/**
+	 * First check of each request, by object id; the stored object keeps its id from being reused.
+	 *
+	 * @var array<int,array{0:object,1:true|\WP_Error}>
+	 */
+	private static $checked = array();
+
+	/**
 	 * Rate limiter.
 	 *
 	 * @var RateLimiter
@@ -163,6 +170,7 @@ final class AccessGuard {
 		self::$oauth_user        = 0;
 		self::$app_password_user = 0;
 		self::$last_error        = null;
+		self::$checked           = array();
 	}
 
 	/**
@@ -170,6 +178,43 @@ final class AccessGuard {
 	 */
 	public static function last_error(): ?\WP_Error {
 		return self::$last_error;
+	}
+
+	/**
+	 * Whether check_request() has already seen this request.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 */
+	public static function was_checked( \WP_REST_Request $request ): bool {
+		return isset( self::$checked[ spl_object_id( $request ) ] );
+	}
+
+	/**
+	 * Checks a REST request, counting it towards the rate limits only once: WordPress calls a route's permission
+	 * callback again for every method of the route to build the Allow header.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return true|\WP_Error
+	 */
+	public function check_request( \WP_REST_Request $request ) {
+		$id = spl_object_id( $request );
+
+		if ( ! isset( self::$checked[ $id ] ) ) {
+			$result               = $this->check( true );
+			self::$checked[ $id ] = array( $request, $result );
+
+			return $result;
+		}
+
+		$first = self::$checked[ $id ][1];
+
+		if ( true === $first ) {
+			return $this->check( false );
+		}
+
+		self::$last_error = $first;
+
+		return $first;
 	}
 
 	/**

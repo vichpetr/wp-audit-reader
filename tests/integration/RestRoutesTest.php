@@ -256,6 +256,51 @@ final class RestRoutesTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Building the Allow header calls the permission callbacks again; the request still counts once.
+	 */
+	public function test_a_request_counts_once_towards_the_rate_limit(): void {
+		$this->configure(
+			array(
+				'enabled'      => true,
+				'rest_enabled' => true,
+				'rate_limit'   => 3,
+			)
+		);
+		$this->sign_in_as_reader();
+
+		$statuses = array();
+		for ( $i = 0; $i < 4; $i++ ) {
+			$request    = new WP_REST_Request( 'GET', '/audit-reader/v1/environment' );
+			$response   = rest_get_server()->dispatch( $request );
+			$response   = apply_filters( 'rest_post_dispatch', $response, rest_get_server(), $request );
+			$statuses[] = $response->get_status();
+		}
+
+		$this->assertSame( array( 200, 200, 200, 429 ), $statuses );
+	}
+
+	/**
+	 * The MCP transport permission counts one request object once, and every new one again.
+	 */
+	public function test_transport_permission_counts_a_request_once(): void {
+		$this->configure(
+			array(
+				'enabled'    => true,
+				'rate_limit' => 2,
+			)
+		);
+		$this->sign_in_as_reader();
+
+		foreach ( array( true, true, false ) as $expected ) {
+			$request = new WP_REST_Request( 'POST', '/audit-reader/mcp' );
+
+			for ( $call = 0; $call < 4; $call++ ) {
+				$this->assertSame( $expected, Abilities::transport_permission( $request ) );
+			}
+		}
+	}
+
+	/**
 	 * The setting is part of the sanitized settings and off by default.
 	 */
 	public function test_setting_defaults_off(): void {
