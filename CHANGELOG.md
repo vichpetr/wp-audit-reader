@@ -19,7 +19,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - Administration of OAuth authorizations (list, revoke, discovery check), a real-HTTP OAuth end-to-end check in CI and documentation.
 
 ### Changed
-- `finding_key` is now unique per affected item. Long paths used to be cut to 80 characters, so findings of different files shared a key. A name that has to be cut or changed to fit a key (a path with `/`, upper case, other characters, more than 80 characters) now ends with `--` and a hash of the original, and the `id` of cron findings follows the same rule. **These keys differ from the previous ones**, so anything that matches findings by key (tickets, ignore lists) sees them as new once.
+- `finding_key` is now unique per affected item. Long paths used to be cut to 80 characters, so findings of different files shared a key. A name that has to be cut or changed to fit a key (a path with `/`, upper case, other characters, more than 80 characters) now ends with `--` and a hash of the original, and the `id` of cron and large-autoloaded-option findings follows the same rule. **These keys differ from the previous ones**, so anything that matches findings by key (tickets, ignore lists) sees them as new once.
 
 ### Fixed
 - The plugin and theme inventory no longer fails on a site with a drop-in such as `advanced-cache.php`.
