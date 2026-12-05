@@ -258,7 +258,7 @@ final class SuspiciousFilesServiceTest extends TestCase {
 		sort( $findings );
 		$expected = array_map(
 			static function ( string $name ): string {
-				return "files/random-name-wp-content-plugins-demo-$name.php";
+				return 'files/random-name-' . Finding::slug( "wp-content/plugins/demo/$name.php" );
 			},
 			$generated
 		);
@@ -292,7 +292,7 @@ final class SuspiciousFilesServiceTest extends TestCase {
 		sort( $findings );
 		$expected = array_map(
 			static function ( string $dir ): string {
-				return "files/php-in-uploads-wp-content-uploads-$dir-index.php";
+				return 'files/php-in-uploads-' . Finding::slug( "wp-content/uploads/$dir/index.php" );
 			},
 			array_keys( $active )
 		);
@@ -317,12 +317,12 @@ final class SuspiciousFilesServiceTest extends TestCase {
 		$findings = $this->run_all()['findings'];
 
 		foreach ( array( 'nested', 'wrapped', 'cast', 'joined' ) as $name ) {
-			$this->assertSame( 'warn', $findings[ "files/system-call-wp-content-plugins-demo-$name.php-l1" ], $name );
+			$this->assertSame( 'warn', $findings[ 'files/system-call-' . Finding::slug( "wp-content/plugins/demo/$name.php" ) . '-l1' ], $name );
 		}
 
-		$this->assertSame( 'info', $findings['files/hidden-file-wp-content-themes-t-.nvmrc'] );
-		$this->assertSame( 'warn', $findings['files/hidden-file-wp-content-uploads-.nvmrc'] );
-		$this->assertSame( 'warn', $findings['files/system-call-wp-content-plugins-demo-shell.php-l1'] );
+		$this->assertSame( 'info', $findings[ 'files/hidden-file-' . Finding::slug( 'wp-content/themes/t/.nvmrc' ) ] );
+		$this->assertSame( 'warn', $findings[ 'files/hidden-file-' . Finding::slug( 'wp-content/uploads/.nvmrc' ) ] );
+		$this->assertSame( 'warn', $findings[ 'files/system-call-' . Finding::slug( 'wp-content/plugins/demo/shell.php' ) . '-l1' ] );
 		$this->assertSame( array(), preg_grep( '~system-call-wp-content-plugins-demo-demo~', array_keys( $findings ) ) );
 	}
 
