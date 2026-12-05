@@ -23,6 +23,7 @@ final class SafeFs {
 	public const NOT_A_DIRECTORY = 'not_a_directory';
 
 	private const MAX_LINE_BYTES = 65536;
+	private const SEAM_BYTES     = 256;
 
 	/**
 	 * Real path of the WordPress root without trailing slash.
@@ -397,6 +398,8 @@ final class SafeFs {
 
 		$deadline = microtime( true ) + $this->max_seconds;
 		$line_no  = 1;
+		$carry    = '';
+		$on_line  = array();
 
 		while ( ! feof( $handle ) ) {
 			$chunk = fgets( $handle, self::MAX_LINE_BYTES );
@@ -404,8 +407,14 @@ final class SafeFs {
 				break;
 			}
 
+			// A line longer than one read is cut anywhere, so the text around each cut is matched as well.
+			$seam = '' === $carry ? '' : $carry . substr( $chunk, 0, self::SEAM_BYTES );
+
 			foreach ( $patterns as $name => $pattern ) {
-				if ( 1 === @preg_match( $pattern, $chunk ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- patterns come from trusted code; a bad one must not abort the scan.
+				if ( isset( $on_line[ $name ] ) ) {
+					continue;
+				}
+				if ( 1 === @preg_match( $pattern, $chunk ) || ( '' !== $seam && 1 === @preg_match( $pattern, $seam ) ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- patterns come from trusted code; a bad one must not abort the scan.
 					if ( count( $result['matches'] ) >= $max_hits ) {
 						$result['truncated'] = true;
 						break 2;
@@ -414,11 +423,17 @@ final class SafeFs {
 						'line'    => $line_no,
 						'pattern' => (string) $name,
 					);
+
+					$on_line[ $name ] = true;
 				}
 			}
 
 			if ( "\n" === substr( $chunk, -1 ) ) {
 				++$line_no;
+				$carry   = '';
+				$on_line = array();
+			} else {
+				$carry = substr( $chunk, -self::SEAM_BYTES );
 			}
 
 			if ( microtime( true ) > $deadline ) {

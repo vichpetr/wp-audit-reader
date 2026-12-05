@@ -21,7 +21,11 @@ final class SuspiciousFilesService implements Service {
 	private const DEFAULT_BATCH = 200;
 	private const MAX_BATCH     = 1000;
 	private const CODE_EXT      = '~\.(?:php\d?|phtml|pht|phar|inc)$~i';
-	private const HIDDEN_OK     = array( '.htaccess', '.user.ini', '.well-known', '.gitkeep', '.gitignore', '.ds_store' );
+	private const IMAGE_EXT     = '~\.(?:jpe?g|png|gif|ico|webp|bmp|svg)$~i';
+
+	// The short echo tag is left out: three bytes occur in compressed image data by chance.
+	private const PHP_OPEN_TAG = '~<\?php\s~i';
+	private const HIDDEN_OK    = array( '.htaccess', '.user.ini', '.well-known', '.gitkeep', '.gitignore', '.ds_store' );
 
 	/**
 	 * Filesystem guard.
@@ -77,7 +81,7 @@ final class SuspiciousFilesService implements Service {
 	 * {@inheritDoc}
 	 */
 	public function description(): string {
-		return 'Scans wp-content and the site root for PHP files in uploads, double extensions, hidden files, world-writable files, random-looking PHP names and code patterns such as eval of decoded strings or request data. Returns path, line number and pattern name only, never code. Lists files changed in the last N days. Runs in batches: call again with next_cursor while truncated is true.';
+		return 'Scans wp-content and the site root for PHP files in uploads, PHP code inside uploaded images, double extensions, hidden files, world-writable files, random-looking PHP names and code patterns such as eval of decoded strings or request data. Returns path, line number and pattern name only, never code. Lists files changed in the last N days. Runs in batches: call again with next_cursor while truncated is true.';
 	}
 
 	/**
@@ -225,6 +229,15 @@ final class SuspiciousFilesService implements Service {
 		}
 		if ( $is_code && 1 === preg_match( '~^(?=[a-z0-9]*\d)[a-z0-9]{8,}\.php$~', $base ) && 0 === preg_match( '~^(?:index|wp-[a-z-]+)\.php$~', $base ) ) {
 			$flags[] = array( 'random-name', Finding::WARN, 'PHP file with a random-looking name' );
+		}
+
+		if ( $in_uploads && 1 === preg_match( self::IMAGE_EXT, $path ) && SafeFs::OK === $meta['status'] && ! empty( $meta['readable'] ) ) {
+			$scan = $fs->match_lines( $path, array( 'php-tag' => self::PHP_OPEN_TAG ), 1 );
+			if ( array() !== $scan['matches'] ) {
+				$flags[] = array( 'php-in-image', Finding::CRITICAL, 'PHP code inside an image in the uploads directory' );
+			} elseif ( SafeFs::TOO_LARGE === $scan['status'] ) {
+				$result['warnings'][] = 'too_large:' . $path;
+			}
 		}
 
 		$matches = array();

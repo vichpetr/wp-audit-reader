@@ -170,6 +170,28 @@ final class SuspiciousFilesServiceTest extends TestCase {
 	}
 
 	/**
+	 * PHP code appended to an uploaded image is critical; a stray short tag in binary data and images elsewhere are not reported.
+	 */
+	public function test_php_inside_an_image(): void {
+		$this->put( 'wp-content/uploads/2026/11/avatar.png', "\x89PNG\r\n\x1a\n\0\0" . $this->code( 'eval', '', '$_POST["c"]' ) );
+		$this->put( 'wp-content/uploads/2026/11/noise.jpg', "\xFF\xD8\xFF\0<?=\x01\x02" );
+		$this->put( 'wp-content/plugins/demo/example.svg', $this->code( 'phpinfo', '', '' ) );
+		// The tag straddles the boundary of the first read.
+		$this->put( 'wp-content/uploads/2026/11/split.gif', str_repeat( 'A', 65533 ) . $this->code( 'phpinfo', '', '' ) );
+
+		$out = $this->run_all();
+
+		$this->assertSame(
+			array(
+				'files/php-in-image-wp-content-uploads-2026-11-avatar.png' => 'critical',
+				'files/php-in-image-wp-content-uploads-2026-11-split.gif'  => 'critical',
+			),
+			$out['findings']
+		);
+		$this->assertSame( array(), $out['files']['wp-content/uploads/2026/11/avatar.png']['matches'] );
+	}
+
+	/**
 	 * A modified plugin file with request-driven execution is critical; a plain eval only warns.
 	 */
 	public function test_patterns_and_severity(): void {
